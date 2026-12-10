@@ -20,7 +20,9 @@ Depoda `.github/workflows/deploy.yml` var. `main` dalına her gönderimde site d
 
 1. GitHub'da **herkese açık** bir depo oluşturun (ör. `bakim-defteri`). Ücretsiz hesapta Pages yalnızca açık depolarda çalışır.
 2. Depoda **Settings → Pages → Build and deployment → Source** ayarını **GitHub Actions** yapın.
-3. Kodu `main` dalına gönderin. Birkaç dakika sonra site `https://<kullanıcı-adı>.github.io/bakim-defteri/` adresinde açılır.
+3. Kodu `main` dalına gönderin. Birkaç dakika sonra site `https://<kullanıcı-adı>.github.io/<depo-adı>/` adresinde açılır.
+
+**Canlı demo:** https://sinemaricann.github.io/pawline/
 
 Her ziyaretçinin verisi kendi tarayıcısında tutulur. Siteyi açan kişiler birbirinin değişikliklerini görmez.
 
@@ -70,3 +72,51 @@ src/
 ## Görseller
 
 Hayvan çizimleri bu proje için yazılmış özgün, parametrik SVG'lerdir. Dış görsel kullanılmamıştır. Yazı tipleri: Source Serif 4 ve Public Sans (SIL Open Font License).
+
+---
+
+# Bakım Defteri — English
+
+An independent **concept prototype** prepared for Patiliköy, an animal welfare association in Ankara. All records are fictional; the project has no official affiliation with the association.
+
+Bakım Defteri ("care log") is an idea for an internal record-keeping tool covering animal records, health and care history, food and supply stock, and adoption status. Its purpose is to have something concrete to discuss before talking with the association about their real needs. The workflows in the app are **assumptions**, not confirmed requirements. They are listed on the app's "Prototip ve veriler" page.
+
+**Live demo:** https://sinemaricann.github.io/pawline/ (interface in Turkish)
+
+## Running locally
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # static files in dist/
+```
+
+## Features
+
+- **Today:** pending and overdue tasks, the next 14 days of scheduled checks, low stock and recent activity. Everything is derived from the other modules' data.
+- **Animals:** search, filters, creating and editing records. Records are never deleted; they are closed (transfer, death, other) and can be reopened.
+- **Health and care:** examinations, vaccinations, treatment notes, care tasks and follow-up checks. Scheduled tasks can be marked as done. The app never produces medical advice or diagnoses; it only stores what users enter.
+- **Stock:** quantities are calculated from stock-in and stock-out movements. Negative stock is not allowed.
+- **Adoption:** four statuses, status changes with notes, and returns after adoption. No applications or personal data are stored.
+- Every change is written to an **activity log**. All data can be exported as CSV (Excel-compatible, `;`-separated).
+- Demo data is generated relative to the day the app is first opened and can be reset from the "Prototip ve veriler" page.
+
+## Code structure
+
+- `src/domain/`: data model and business rules as pure functions, independent of storage.
+- `src/data/`: a `StorageAdapter` interface with a localStorage implementation, fictional seed data, and app state.
+- `src/components/`, `src/pages/`: UI, including original parametric SVG animal illustrations.
+- `src/lib/`: CSV export and photo compression.
+
+Because the business rules do not depend on storage, moving to a real database (e.g. PostgreSQL/Supabase) only requires a new storage adapter.
+
+## Known limitations
+
+- Data lives only in the visitor's browser; there is no sync between devices.
+- Photos are compressed and stored in the browser (localStorage is limited to about 5 MB).
+- There are no user accounts; "entered by" is a free-text field.
+- Care records and stock movements cannot be edited afterwards; undo works only for the last action.
+
+## Tech
+
+React, TypeScript, Vite. Deployed to GitHub Pages with GitHub Actions. Fonts: Source Serif 4 and Public Sans (SIL Open Font License).
