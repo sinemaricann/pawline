@@ -34,6 +34,36 @@ export type StockCategory = (typeof STOCK_CATEGORY_VALUES)[number];
 export type StockUnit = (typeof STOCK_UNIT_VALUES)[number];
 export type MovementType = (typeof MOVEMENT_VALUES)[number];
 
+/** `admin` also manages members. */
+export const ROLE_VALUES = ['admin', 'member'] as const;
+export type Role = (typeof ROLE_VALUES)[number];
+
+export interface Org {
+  id: string;
+  name: string;
+  /** IANA name, e.g. 'Europe/Istanbul'. Decides what "today" means. */
+  timeZone: string;
+  createdAt: Timestamp;
+}
+
+export interface Member {
+  /** Also the document ID. Stored so that people can look up their own shelters. */
+  uid: string;
+  name: string;
+  email: string;
+  role: Role;
+  joinedAt: Timestamp;
+}
+
+export interface Invite {
+  /** In lower case. Only someone signed in with this verified address can accept. */
+  email: string;
+  role: Role;
+  invitedBy: Actor;
+  createdAt: Timestamp;
+  expiresAt: Timestamp;
+}
+
 /** Who did something. The name is a copy, so history stays readable after they leave. */
 export interface Actor {
   id: string;
@@ -177,7 +207,13 @@ export type EventData =
       kind: 'care-planned' | 'care-recorded' | 'care-completed' | 'care-reopened';
     } & CareEventData)
   | { kind: 'stock-item-created' | 'stock-item-updated'; itemId: string; itemName: string }
-  | ({ kind: 'stock-moved' | 'stock-reversed' } & StockEventData);
+  | ({ kind: 'stock-moved' | 'stock-reversed' } & StockEventData)
+  | {
+      kind: 'member-joined' | 'member-role-changed' | 'member-removed';
+      memberId: string;
+      memberName: string;
+      role: Role;
+    };
 
 /** One line of the activity log. Every change writes at least one. */
 export type HistoryEvent = EventData & { id: string; at: Timestamp; by: Actor };

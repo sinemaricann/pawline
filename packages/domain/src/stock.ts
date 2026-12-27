@@ -2,7 +2,6 @@
 // same transaction, or two people could take out the same stock.
 
 import { createEvent, type Context } from './context';
-import { isValidIsoDate } from './dates';
 import { DomainError, type FieldErrors, ValidationError } from './errors';
 import {
   movementSchema,
@@ -34,8 +33,9 @@ export function createStockItem(
   input: NewStockItemInput,
   isNameTaken: boolean,
 ): StockItemResult & { movement?: StockMovement } {
-  const errors: FieldErrors = isNameTaken ? { name: { code: 'duplicate-name' } } : {};
-  const { initialQuantity, ...details } = parseInput(newStockItemSchema, input, errors);
+  const { initialQuantity, ...details } = parseInput(newStockItemSchema, input, (): FieldErrors =>
+    isNameTaken ? { name: { code: 'duplicate-name' } } : {},
+  );
   const item: StockItem = {
     ...details,
     id: ctx.newId(),
@@ -72,10 +72,12 @@ export function updateStockItem(
   expectedVersion: number,
   isNameTaken: boolean,
 ): StockItemResult {
-  const errors: FieldErrors = {};
-  if (isNameTaken) errors.name = { code: 'duplicate-name' };
-  if (item.hasMovements && input.unit !== item.unit) errors.unit = { code: 'unit-locked' };
-  const details = parseInput(stockItemSchema, input, errors);
+  const details = parseInput(stockItemSchema, input, ({ unit }) => {
+    const errors: FieldErrors = {};
+    if (isNameTaken) errors.name = { code: 'duplicate-name' };
+    if (item.hasMovements && unit !== item.unit) errors.unit = { code: 'unit-locked' };
+    return errors;
+  });
   if (item.version !== expectedVersion) throw new DomainError('stale');
   const next: StockItem = {
     ...item,
@@ -92,12 +94,14 @@ export function updateStockItem(
 }
 
 export function addMovement(ctx: Context, item: StockItem, input: MovementInput): MovementResult {
-  const errors: FieldErrors = {};
-  if (isValidIsoDate(input.date) && input.date > ctx.today) errors.date = { code: 'future-date' };
-  if (input.type === 'out' && input.quantity > item.quantity) {
-    errors.quantity = { code: 'insufficient-stock', limit: item.quantity };
-  }
-  const details = parseInput(movementSchema, input, errors);
+  const details = parseInput(movementSchema, input, ({ type, quantity, date }) => {
+    const errors: FieldErrors = {};
+    if (date && date > ctx.today) errors.date = { code: 'future-date' };
+    if (type === 'out' && quantity !== undefined && quantity > item.quantity) {
+      errors.quantity = { code: 'insufficient-stock', limit: item.quantity };
+    }
+    return errors;
+  });
   const movement: StockMovement = {
     ...details,
     id: ctx.newId(),

@@ -21,6 +21,7 @@ const BY_CODE: Record<FieldErrorCode, string> = {
   'too-many-decimals': 'En fazla iki ondalık basamak kullanın.',
   'insufficient-stock': 'Stokta yeterli miktar yok.',
   'duplicate-name': 'Bu adla kayıtlı bir ürün zaten var.',
+  'invalid-email': 'Geçerli bir e-posta adresi girin.',
   'unit-locked': 'Hareket kaydı olan bir ürünün birimi değiştirilemez.',
 };
 
@@ -37,6 +38,8 @@ const RECORD_ERRORS: Record<DomainErrorCode, string> = {
   'not-found': 'Kayıt bulunamadı.',
   'record-closed': 'Bu kayıt kapalı. Önce kaydı yeniden açın.',
   stale: 'Bu kayıt siz düzenlerken değiştirildi. Sayfayı yenileyip tekrar deneyin.',
+  'no-invite': 'Bu e-posta adresi için geçerli bir davet yok. Yöneticinizden yeni davet isteyin.',
+  'last-admin': 'Barınakta en az bir yönetici kalmalı.',
   'cannot-undo': 'Kayıt bu arada değiştiği için işlem geri alınamadı.',
 };
 

@@ -142,7 +142,9 @@ export function exportEvents(data: AppData) {
         new Date(e.at).toLocaleString('tr-TR', { timeZone: SHELTER_TIME_ZONE }),
         'animalId' in e
           ? `${animals.get(e.animalId)?.code ?? ''} ${animals.get(e.animalId)?.name ?? ''}`.trim()
-          : (items.get(e.itemId)?.name ?? ''),
+          : 'itemId' in e
+            ? (items.get(e.itemId)?.name ?? '')
+            : '',
         eventText(e),
         e.by.name,
       ]),
