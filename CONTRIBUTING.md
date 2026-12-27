@@ -93,10 +93,39 @@ Before adding one, check whether the platform or an existing dependency already 
 
 ## Workflow
 
-1. Branch from `main`. Keep each branch to one purpose.
+1. Branch from an up-to-date `dev`. Keep each branch to one purpose.
 2. Write commits as [Conventional Commits](https://www.conventionalcommits.org): `feat: add invite screen`, `fix: reject negative stock`.
 3. Keep moves and reformatting in separate commits from behaviour changes.
-4. Open a pull request that says what changed, why, and how you checked it.
+4. Open a pull request into `dev` that says what changed, why, and how you checked it.
+
+### Branches
+
+| Branch                                    | Holds                              | Changes through                     |
+| ----------------------------------------- | ---------------------------------- | ----------------------------------- |
+| `main`                                    | Released versions only             | A release pull request from `dev`   |
+| `dev`                                     | Finished work for the next release | Pull requests from working branches |
+| `feature/…`, `fix/…`, `docs/…`, `chore/…` | One piece of work in progress      | Your commits                        |
+
+- Never commit directly to `main` or `dev`.
+- Merge only when CI passes. Delete the working branch afterwards.
+- An urgent fix for a released version branches from `main` as `hotfix/…` and goes into `main`. Then merge `main` back into `dev`, so the fix is not lost.
+
+### Versions and releases
+
+Versions follow [Semantic Versioning](https://semver.org), as users experience them:
+
+- **2.0.0**: a major change, such as a new interface or one that changes how people work
+- **1.1.0**: new features
+- **1.0.1**: fixes only
+
+The first version a shelter really uses is **1.0.0**. Anything released before that is 0.x.
+
+To release:
+
+1. On a `chore/release-X.Y.Z` branch, set the version with `npm version X.Y.Z --no-git-tag-version` and merge it into `dev`.
+2. Open a pull request from `dev` into `main` titled `Release X.Y.Z`. List what changed for users.
+3. Merge it with a **merge commit**. Squashing would make `main` and `dev` drift apart.
+4. Create the tag `vX.Y.Z` and a GitHub release on `main`.
 
 ### Done means
 
