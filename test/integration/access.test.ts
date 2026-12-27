@@ -91,33 +91,33 @@ describe('writing', () => {
     expect(await failure(setDoc(self, { uid: outsider.uid, role: 'admin' }))).toEqual(DENIED);
   });
 
-  it('is refused for other shelters by every command', async () => {
-    const commands: [string, object][] = [
-      ['createAnimal', animalInput()],
-      ['updateAnimal', { ...animalInput(), animalId, version: 1 }],
-      ['setAdoptionStatus', { animalId, status: 'ready', note: '' }],
-      ['revertAdoptionStatus', { animalId, previous: 'ready', current: 'not-ready' }],
-      ['closeAnimal', { animalId, reason: 'other', date: '2026-06-01', note: '' }],
-      ['reopenAnimal', { animalId }],
-      ['addCare', { animalId }],
-      ['completeCare', { careId: 'x' }],
-      ['reopenCare', { careId: 'x' }],
-      ['createStockItem', stockInput(1, 'Yeni')],
-      ['updateStockItem', { itemId, version: 1 }],
-      ['addMovement', { itemId, type: 'out', quantity: 1, date: '2026-06-01', note: '' }],
-      ['reverseMovement', { movementId: 'x' }],
-      ['inviteMember', { email: 'x@example.com', role: 'admin' }],
-      ['cancelInvite', { email: 'x@example.com' }],
-      ['changeMemberRole', { memberId: member.uid, role: 'admin' }],
-      ['removeMember', { memberId: member.uid }],
-    ];
-    const before = (await stored(ours).events.count().get()).data().count;
-    for (const [name, input] of commands) {
-      expect(await failure(outsider.run(name, ours, input)), name).toEqual(DENIED);
-      const signedOut = failure(openSignedOut().run(name, ours, input));
-      expect(await signedOut, name).toEqual({ status: 'unauthenticated' });
-    }
-    expect((await stored(ours).events.count().get()).data().count).toBe(before);
+  // One test for each command, as the emulator is slow to start each function. Inputs are
+  // functions because the IDs in them exist only after `beforeAll`.
+  it.each<[string, () => object]>([
+    ['createAnimal', () => animalInput()],
+    ['updateAnimal', () => ({ ...animalInput(), animalId, version: 1 })],
+    ['setAdoptionStatus', () => ({ animalId, status: 'ready', note: '' })],
+    ['revertAdoptionStatus', () => ({ animalId, previous: 'ready', current: 'not-ready' })],
+    ['closeAnimal', () => ({ animalId, reason: 'other', date: '2026-06-01', note: '' })],
+    ['reopenAnimal', () => ({ animalId })],
+    ['addCare', () => ({ animalId })],
+    ['completeCare', () => ({ careId: 'x' })],
+    ['reopenCare', () => ({ careId: 'x' })],
+    ['createStockItem', () => stockInput(1, 'Yeni')],
+    ['updateStockItem', () => ({ itemId, version: 1 })],
+    ['addMovement', () => ({ itemId, type: 'out', quantity: 1, date: '2026-06-01', note: '' })],
+    ['reverseMovement', () => ({ movementId: 'x' })],
+    ['inviteMember', () => ({ email: 'x@example.com', role: 'admin' })],
+    ['cancelInvite', () => ({ email: 'x@example.com' })],
+    ['changeMemberRole', () => ({ memberId: member.uid, role: 'admin' })],
+    ['removeMember', () => ({ memberId: member.uid })],
+  ])('is refused for other shelters by %s', async (name, input) => {
+    const countEvents = async () => (await stored(ours).events.count().get()).data().count;
+    const before = await countEvents();
+    expect(await failure(outsider.run(name, ours, input()))).toEqual(DENIED);
+    const signedOut = failure(openSignedOut().run(name, ours, input()));
+    expect(await signedOut).toEqual({ status: 'unauthenticated' });
+    expect(await countEvents()).toBe(before);
   });
 
   it("cannot reach another shelter's record through one's own", async () => {
