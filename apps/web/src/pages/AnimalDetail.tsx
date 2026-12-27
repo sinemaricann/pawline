@@ -2,22 +2,11 @@ import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArchiveRestore, Archive, ChevronLeft, HeartHandshake, Pencil, Plus } from 'lucide-react';
 import { useData } from '../data/DataContext';
-import {
-  ageText,
-  formatLong,
-  formatShort,
-  formatTimestamp,
-  today,
-} from '@bakim-defteri/domain/dates';
-import {
-  CARE_TYPE,
-  CLOSE_REASON,
-  SEX,
-  SPECIES,
-  YESNO,
-  options,
-} from '@bakim-defteri/domain/labels';
-import { closeAnimal, reopenAnimal } from '@bakim-defteri/domain/ops';
+import { eventText } from '../lib/eventText';
+import { ageText, formatLong, formatShort, formatTimestamp } from '../lib/format';
+import { today } from '../lib/clock';
+import { closeAnimal, reopenAnimal } from '../data/commands';
+import { CARE_TYPE, CLOSE_REASON, SEX, SPECIES, YESNO, options } from '../lib/labels';
 import type { Animal, CloseReason } from '@bakim-defteri/domain/types';
 import { AnimalPortrait } from '../components/AnimalArt';
 import { AdoptionChanger } from '../components/AdoptionChanger';
@@ -39,7 +28,7 @@ import { rememberedName } from '../data/storage';
 
 function CloseForm({ animal, onDone }: { animal: Animal; onDone: () => void }) {
   const { apply } = useData();
-  const [reason, setReason] = useState<CloseReason>('nakil');
+  const [reason, setReason] = useState<CloseReason>('transfer');
   const [date, setDate] = useState(today());
   const [note, setNote] = useState('');
   const { by, setBy, remember } = useEnteredBy();
@@ -49,11 +38,9 @@ function CloseForm({ animal, onDone }: { animal: Animal; onDone: () => void }) {
     e.preventDefault();
     run(() => {
       const ok = apply(
-        (d) => closeAnimal(d, animal.id, reason, date, note, by),
+        (d) => closeAnimal(d, animal.id, { reason, date, note }, by),
         `${animal.name} kaydı kapatıldı.`,
-        {
-          undoable: true,
-        },
+        { undo: (d) => reopenAnimal(d, animal.id, by) },
       );
       if (ok) {
         remember();
@@ -114,13 +101,13 @@ export function AnimalDetail() {
 
   const care = data.care.filter((c) => c.animalId === animal.id);
   const planned = care
-    .filter((c) => c.status === 'planlandi')
+    .filter((c) => c.status === 'planned')
     .sort((a, b) => a.date.localeCompare(b.date));
   const done = care
-    .filter((c) => c.status === 'tamamlandi')
+    .filter((c) => c.status === 'completed')
     .sort((a, b) => (b.completedAt ?? b.date).localeCompare(a.completedAt ?? a.date));
   const events = data.events
-    .filter((e) => e.animalId === animal.id)
+    .filter((e) => 'animalId' in e && e.animalId === animal.id)
     .sort((a, b) => b.at.localeCompare(a.at));
 
   function reopen() {
@@ -132,8 +119,10 @@ export function AnimalDetail() {
       );
       return;
     }
-    apply((d) => reopenAnimal(d, animal!.id, by), `${animal!.name} kaydı yeniden açıldı.`, {
-      undoable: true,
+    if (!animal?.closed) return;
+    const { id: animalId, name, closed } = animal;
+    apply((d) => reopenAnimal(d, animalId, by), `${name} kaydı yeniden açıldı.`, {
+      undo: (d) => closeAnimal(d, animalId, closed, by),
     });
   }
 
@@ -283,7 +272,7 @@ export function AnimalDetail() {
                           {c.title}
                           {c.notes && <span className="cell-note">{c.notes}</span>}
                         </td>
-                        <td>{c.completedBy ?? c.enteredBy}</td>
+                        <td>{(c.completedBy ?? c.createdBy).name}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -302,8 +291,8 @@ export function AnimalDetail() {
                 <li key={e.id}>
                   <time dateTime={e.at}>{formatTimestamp(e.at)}</time>
                   <p>
-                    {e.text}
-                    {e.enteredBy && <span className="muted"> — {e.enteredBy}</span>}
+                    {eventText(e)}
+                    <span className="muted"> — {e.by.name}</span>
                   </p>
                 </li>
               ))}

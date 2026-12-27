@@ -2,10 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ImagePlus, Trash2 } from 'lucide-react';
 import { useData } from '../data/DataContext';
+import type { NewAnimalInput } from '@bakim-defteri/domain/schemas';
 import { BACKGROUNDS, COATS, coatKeyOf, makeArt, type CoatKey } from '../data/seed';
-import { ageParts, birthFromAge, today } from '@bakim-defteri/domain/dates';
-import { ADOPTION, HEALTH, SEX, SPECIES, YESNO, options } from '@bakim-defteri/domain/labels';
-import { createAnimal, updateAnimal, type AnimalInput } from '@bakim-defteri/domain/ops';
+import { ageParts, birthFromAge } from '@bakim-defteri/domain/dates';
+import { today } from '../lib/clock';
+import { createAnimal, updateAnimal } from '../data/commands';
+import { ADOPTION, EARS, HEALTH, MARKINGS, SEX, SPECIES, YESNO, options } from '../lib/labels';
 import type { Animal, AnimalArt } from '@bakim-defteri/domain/types';
 import { ArtSvg } from '../components/AnimalArt';
 import {
@@ -21,31 +23,34 @@ import {
 import { compressImage, ImageError } from '../lib/image';
 import { NotFound } from './NotFound';
 
-const EARS = { dik: 'Dik', yatik: 'Yatık', yari: 'Yarı yatık' } as const;
-const MARKINGS = { yok: 'Yok', goz: 'Göz çevresinde leke', alin: 'Alında beyaz şerit' } as const;
+/** A new animal cannot start out adopted. */
+const { adopted: _adopted, ...INITIAL_ADOPTION } = ADOPTION;
 
-function blankForm(): AnimalInput {
+/** The form asks for an age; the record stores a birth month. */
+type FormState = Omit<NewAnimalInput, 'estimatedBirth'> & { ageYears: number; ageMonths: number };
+
+function blankForm(): FormState {
   return {
     name: '',
-    species: 'kopek',
-    sex: 'bilinmiyor',
+    species: 'dog',
+    sex: 'unknown',
     ageYears: 1,
     ageMonths: 0,
-    estimatedBirth: '',
     intakeDate: today(),
     location: '',
     microchip: '',
-    sterilized: 'bilinmiyor',
-    healthStatus: 'gozlemde',
-    adoptionStatus: 'hazir-degil',
+    sterilized: 'unknown',
+    healthStatus: 'observation',
+    adoptionStatus: 'not-ready',
     notes: '',
-    art: makeArt('kum', 'dik', 'yok', Math.floor(Math.random() * BACKGROUNDS.length)),
+    art: makeArt('kum', 'upright', 'none', Math.floor(Math.random() * BACKGROUNDS.length)),
   };
 }
 
-function fromAnimal(a: Animal): AnimalInput {
-  const { years, months } = ageParts(a.estimatedBirth);
-  return { ...a, ageYears: years, ageMonths: months, photo: a.photo };
+function fromAnimal(a: Animal): FormState {
+  const { years, months } = ageParts(a.estimatedBirth, today());
+  // Adoption status is not edited here, so its value is never submitted.
+  return { ...a, adoptionStatus: 'not-ready', ageYears: years, ageMonths: months };
 }
 
 export function AnimalFormPage() {
@@ -60,14 +65,16 @@ export function AnimalFormPage() {
 function AnimalForm({ animal }: { animal?: Animal }) {
   const { apply } = useData();
   const navigate = useNavigate();
-  const [form, setForm] = useState<AnimalInput>(() => (animal ? fromAnimal(animal) : blankForm()));
+  // The version the user started from. If a colleague saves first, ours is refused.
+  const [opened] = useState(animal);
+  const [form, setForm] = useState<FormState>(() => (animal ? fromAnimal(animal) : blankForm()));
   const [ageTouched, setAgeTouched] = useState(false);
   const [photoErr, setPhotoErr] = useState('');
   const [busy, setBusy] = useState(false);
   const { by, setBy, remember } = useEnteredBy();
   const { errors, formError, run } = useFormErrors();
 
-  const set = <K extends keyof AnimalInput>(k: K, v: AnimalInput[K]) =>
+  const set = <K extends keyof FormState>(k: K, v: FormState[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
   const setArt = (patch: Partial<AnimalArt>) =>
     setForm((f) => ({ ...f, art: { ...f.art, ...patch } }));
@@ -87,26 +94,28 @@ function AnimalForm({ animal }: { animal?: Animal }) {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    // Düzenlemede yaş alanına dokunulmadıysa tahmini doğum ayını koru (yuvarlama kaymasın).
+    const { ageYears, ageMonths, adoptionStatus, ...rest } = form;
+    // Keep the stored birth month unless the age was changed, or rounding would shift it.
     const estimatedBirth =
-      animal && !ageTouched
-        ? animal.estimatedBirth
-        : birthFromAge(form.ageYears || 0, form.ageMonths || 0);
-    const input = { ...form, estimatedBirth };
+      opened && !ageTouched ? opened.estimatedBirth : birthFromAge(ageYears, ageMonths, today());
+    const input = { ...rest, estimatedBirth };
     run(() => {
-      if (animal) {
-        const ok = apply((d) => updateAnimal(d, animal.id, input, by), 'Kayıt güncellendi.');
+      if (opened) {
+        const ok = apply(
+          (d) => updateAnimal(d, opened.id, input, opened.version, by),
+          'Kayıt güncellendi.',
+        );
         if (ok) {
           remember();
-          navigate(`/hayvanlar/${animal.id}`);
+          navigate(`/hayvanlar/${opened.id}`);
         }
         return ok;
       }
       let newId = '';
       const ok = apply((d) => {
-        const r = createAnimal(d, input, by);
-        newId = r.id;
-        return r.data;
+        const created = createAnimal(d, { ...input, adoptionStatus }, by);
+        newId = created.id;
+        return created.data;
       }, `${input.name.trim()} kaydedildi.`);
       if (ok) {
         remember();
@@ -150,7 +159,7 @@ function AnimalForm({ animal }: { animal?: Animal }) {
               value={form.sex}
               onValue={(v) => set('sex', v)}
             />
-            <div className={`field ${errors.age ? 'has-error' : ''}`}>
+            <div className={`field ${errors.estimatedBirth ? 'has-error' : ''}`}>
               <span className="label" id="age-label">
                 Tahmini yaş
               </span>
@@ -166,7 +175,7 @@ function AnimalForm({ animal }: { animal?: Animal }) {
                       setAgeTouched(true),
                       set('ageYears', e.target.value === '' ? NaN : Number(e.target.value))
                     )}
-                    aria-invalid={Boolean(errors.age)}
+                    aria-invalid={Boolean(errors.estimatedBirth)}
                   />
                   <span>yıl</span>
                 </label>
@@ -181,12 +190,12 @@ function AnimalForm({ animal }: { animal?: Animal }) {
                       setAgeTouched(true),
                       set('ageMonths', e.target.value === '' ? NaN : Number(e.target.value))
                     )}
-                    aria-invalid={Boolean(errors.age)}
+                    aria-invalid={Boolean(errors.estimatedBirth)}
                   />
                   <span>ay</span>
                 </label>
               </div>
-              {errors.age && <p className="field-error">{errors.age}</p>}
+              {errors.estimatedBirth && <p className="field-error">{errors.estimatedBirth}</p>}
             </div>
             <TextField
               label="Geliş tarihi"
@@ -233,7 +242,7 @@ function AnimalForm({ animal }: { animal?: Animal }) {
             {!animal && (
               <SelectField
                 label="Sahiplendirme durumu"
-                options={options(ADOPTION).filter((o) => o.value !== 'sahiplendirildi')}
+                options={options(INITIAL_ADOPTION)}
                 value={form.adoptionStatus}
                 onValue={(v) => set('adoptionStatus', v)}
               />
@@ -303,7 +312,7 @@ function AnimalForm({ animal }: { animal?: Animal }) {
                     </div>
                   </div>
                   <div className="grid-2">
-                    {form.species === 'kopek' && (
+                    {form.species === 'dog' && (
                       <SelectField
                         label="Kulaklar"
                         options={options(EARS)}
@@ -314,7 +323,7 @@ function AnimalForm({ animal }: { animal?: Animal }) {
                     <SelectField
                       label="Belirgin işaret"
                       options={options(MARKINGS).filter(
-                        (o) => form.species === 'kopek' || o.value !== 'alin',
+                        (o) => form.species === 'dog' || o.value !== 'forehead',
                       )}
                       value={form.art.marking}
                       onValue={(v) => setArt({ marking: v })}

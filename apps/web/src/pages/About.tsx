@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Download, RotateCcw } from 'lucide-react';
 import { useData } from '../data/DataContext';
-import { formatLong } from '@bakim-defteri/domain/dates';
+import { STORAGE_KEY } from '../data/storage';
+import { formatLong } from '../lib/format';
 import { DISCLAIMER } from '../components/Layout';
 import { PageHeader, Section } from '../components/ui';
 import {
@@ -33,7 +34,7 @@ const QUESTIONS = [
 export function About() {
   const { data, resetDemo } = useData();
   const [confirming, setConfirming] = useState(false);
-  const bytes = new Blob([localStorage.getItem('bakim-defteri:v1') ?? '']).size;
+  const bytes = new Blob([localStorage.getItem(STORAGE_KEY) ?? '']).size;
 
   return (
     <div className="page narrow">

@@ -6,10 +6,10 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
-import { ADOPTION, HEALTH } from '@bakim-defteri/domain/labels';
+import { ADOPTION, HEALTH } from '../lib/labels';
 import type { AdoptionStatus, HealthStatus } from '@bakim-defteri/domain/types';
-import { ValidationError } from '@bakim-defteri/domain/ops';
 import { rememberedName } from '../data/storage';
+import { errorText } from '../lib/errorText';
 
 export function PageHeader({
   title,
@@ -160,7 +160,7 @@ export function EnteredByField({
   );
 }
 
-/** Form gönderiminde ValidationError'ı alan hatalarına çevirir. */
+/** Shows errors reported by the rules next to the fields they belong to. */
 export function useFormErrors() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
@@ -171,9 +171,10 @@ export function useFormErrors() {
       setFormError('');
       return ok !== false;
     } catch (e) {
-      if (e instanceof ValidationError) {
-        setErrors(e.fields);
-        setFormError(e.message);
+      const text = errorText(e);
+      if (text) {
+        setErrors(text.fields);
+        setFormError(text.message);
         requestAnimationFrame(() => {
           const el = document.querySelector<HTMLElement>('[aria-invalid="true"]');
           el?.focus();
@@ -196,16 +197,16 @@ export function FormError({ message }: { message: string }) {
 }
 
 const HEALTH_TONE: Record<HealthStatus, string> = {
-  saglikli: 'tone-green',
-  gozlemde: 'tone-ochre',
-  tedavide: 'tone-clay',
-  kronik: 'tone-slate',
+  healthy: 'tone-green',
+  observation: 'tone-ochre',
+  treatment: 'tone-clay',
+  chronic: 'tone-slate',
 };
 const ADOPTION_TONE: Record<AdoptionStatus, string> = {
-  'hazir-degil': 'tone-neutral',
-  hazir: 'tone-green',
-  degerlendirme: 'tone-ochre',
-  sahiplendirildi: 'tone-ink',
+  'not-ready': 'tone-neutral',
+  ready: 'tone-green',
+  'in-review': 'tone-ochre',
+  adopted: 'tone-ink',
 };
 
 export const HealthBadge = ({ s }: { s: HealthStatus }) => (

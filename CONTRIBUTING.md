@@ -30,6 +30,14 @@ npm run format          # fix formatting
 - Components and pages never import Firebase. They go through the data layer. **[auto]**
 - The browser never writes to Firestore directly. Every write goes through a Cloud Function, which applies the domain rule in a transaction.
 
+### Business rules
+
+A rule in `packages/domain/` takes a `Context` and the records it needs. It returns the records to save and the log entries to write with them.
+
+- It never reads the clock, creates an ID or looks up the user itself. Those come from the `Context`.
+- It reports error codes (`ValidationError`, `DomainError`), not sentences. The app words them.
+- Undo is its own rule that cancels one change. Never restore an old copy of the data, because that erases what others did since.
+
 ## Code style
 
 We follow the [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html). Prettier decides formatting, so do not argue about it or format by hand. **[auto]**
@@ -56,7 +64,7 @@ Our exceptions to the Google guide:
 - New stored values and identifiers are in English.
 - From phase 3, all visible text lives in translation files.
 
-The prototype still has Turkish comments, stored values and hard-coded text. Convert them when you work on that code; do not add more.
+The prototype still has some Turkish comments and hard-coded text. Convert them when you work on that code; do not add more.
 
 ## User interface
 

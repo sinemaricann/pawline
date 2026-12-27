@@ -1,18 +1,24 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useData } from '../data/DataContext';
-import { ageText, formatShort, toISODate } from '@bakim-defteri/domain/dates';
-import { ADOPTION, ADOPTION_ORDER, SPECIES } from '@bakim-defteri/domain/labels';
-import type { AppData } from '@bakim-defteri/domain/types';
+import { SHELTER_TIME_ZONE } from '../lib/clock';
+import { ageText, formatShort } from '../lib/format';
+import { isoDateIn } from '@bakim-defteri/domain/dates';
+import { ADOPTION, SPECIES } from '../lib/labels';
+import { ADOPTION_VALUES, type HistoryEvent } from '@bakim-defteri/domain/types';
 import { AnimalPortrait } from '../components/AnimalArt';
 import { AdoptionChanger } from '../components/AdoptionChanger';
 import { Empty, HealthBadge, PageHeader } from '../components/ui';
 
-function lastChange(data: AppData, animalId: string): string | null {
-  const e = data.events
-    .filter((x) => x.animalId === animalId && x.kind === 'sahiplendirme-durumu')
+function lastChange(events: readonly HistoryEvent[], animalId: string): string | null {
+  const e = events
+    .filter(
+      (x) =>
+        (x.kind === 'adoption-changed' || x.kind === 'adoption-reverted') &&
+        x.animalId === animalId,
+    )
     .sort((a, b) => b.at.localeCompare(a.at))[0];
-  return e ? toISODate(new Date(e.at)) : null;
+  return e ? isoDateIn(SHELTER_TIME_ZONE, new Date(e.at)) : null;
 }
 
 export function Adoption() {
@@ -27,7 +33,7 @@ export function Adoption() {
         sub="Durum değişiklikleri hayvanın işlem geçmişine yazılır. Başvuru ve kişisel bilgi bu prototipte tutulmaz."
       />
       <div className="board">
-        {ADOPTION_ORDER.map((status) => {
+        {ADOPTION_VALUES.map((status) => {
           const list = open
             .filter((a) => a.adoptionStatus === status)
             .sort((a, b) => a.name.localeCompare(b.name, 'tr'));
@@ -41,7 +47,7 @@ export function Adoption() {
               ) : (
                 <ul>
                   {list.map((a) => {
-                    const since = lastChange(data, a.id);
+                    const since = lastChange(data.events, a.id);
                     return (
                       <li key={a.id} className="board-card">
                         <div className="board-card-main">

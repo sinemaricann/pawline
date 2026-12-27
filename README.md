@@ -33,7 +33,7 @@ test/feature/      Browser tests of what users do
 ## Roadmap
 
 - [x] Phase 0: project structure, tests, CI and conventions
-- [ ] Phase 1: business rules ready for several users and a server
+- [x] Phase 1: business rules ready for several users and a server
 - [ ] Phase 2: Firebase backend on local emulators
 - [ ] Phase 3: Google sign-in and shared data in the app
 - [ ] Phase 4: new user interface

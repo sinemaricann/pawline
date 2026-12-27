@@ -12,13 +12,12 @@ import { Adoption } from './pages/Adoption';
 import { About } from './pages/About';
 import { NotFound } from './pages/NotFound';
 
-// Depolama burada seçilir. Gerçek veritabanına geçişte yalnızca bu satır değişir.
 const adapter = localStorageAdapter();
 
 export function App() {
   return (
     <DataProvider adapter={adapter}>
-      {/* HashRouter: GitHub Pages gibi statik barındırmada ek ayar gerektirmez. */}
+      {/* Hash URLs work on static hosting without any server setup. */}
       <HashRouter>
         <Routes>
           <Route element={<Layout />}>

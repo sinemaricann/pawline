@@ -1,22 +1,46 @@
-// Alan modeli. Bu dosya depolama yönteminden bağımsızdır: ileride gerçek bir
-// veritabanına geçildiğinde tablolar büyük ölçüde bu tiplere karşılık gelir.
+// The data model. It knows nothing about storage or display: stored values are
+// English codes, and the UI turns them into words.
 
-/** Tarihler yerel saatle 'YYYY-MM-DD' olarak tutulur. */
-export type ISODate = string;
-/** Zaman damgaları ISO 8601 (new Date().toISOString()). */
+/** A calendar day in the shelter's timezone, 'YYYY-MM-DD'. */
+export type IsoDate = string;
+/** An instant in UTC, as produced by `Date.toISOString()`. */
 export type Timestamp = string;
 
-export type Species = 'kopek' | 'kedi';
-export type Sex = 'disi' | 'erkek' | 'bilinmiyor';
-export type HealthStatus = 'saglikli' | 'gozlemde' | 'tedavide' | 'kronik';
-export type AdoptionStatus = 'hazir-degil' | 'hazir' | 'degerlendirme' | 'sahiplendirildi';
-export type YesNoUnknown = 'evet' | 'hayir' | 'bilinmiyor';
-export type CloseReason = 'nakil' | 'vefat' | 'diger';
+export const SPECIES_VALUES = ['dog', 'cat'] as const;
+export const SEX_VALUES = ['female', 'male', 'unknown'] as const;
+export const HEALTH_VALUES = ['healthy', 'observation', 'treatment', 'chronic'] as const;
+export const ADOPTION_VALUES = ['not-ready', 'ready', 'in-review', 'adopted'] as const;
+export const YES_NO_UNKNOWN_VALUES = ['yes', 'no', 'unknown'] as const;
+export const CLOSE_REASON_VALUES = ['transfer', 'deceased', 'other'] as const;
+export const EAR_VALUES = ['upright', 'floppy', 'semi'] as const;
+export const MARKING_VALUES = ['none', 'eye', 'forehead'] as const;
+export const CARE_TYPE_VALUES = ['exam', 'vaccine', 'treatment', 'care', 'checkup'] as const;
+export const CARE_STATUS_VALUES = ['planned', 'completed'] as const;
+export const STOCK_CATEGORY_VALUES = ['food', 'medicine', 'cleaning', 'supplies'] as const;
+export const STOCK_UNIT_VALUES = ['kg', 'piece', 'box', 'pack', 'liter'] as const;
+export const MOVEMENT_VALUES = ['in', 'out'] as const;
 
-export type EarShape = 'dik' | 'yatik' | 'yari';
-export type Marking = 'yok' | 'goz' | 'alin';
+export type Species = (typeof SPECIES_VALUES)[number];
+export type Sex = (typeof SEX_VALUES)[number];
+export type HealthStatus = (typeof HEALTH_VALUES)[number];
+export type AdoptionStatus = (typeof ADOPTION_VALUES)[number];
+export type YesNoUnknown = (typeof YES_NO_UNKNOWN_VALUES)[number];
+export type CloseReason = (typeof CLOSE_REASON_VALUES)[number];
+export type EarShape = (typeof EAR_VALUES)[number];
+export type Marking = (typeof MARKING_VALUES)[number];
+export type CareType = (typeof CARE_TYPE_VALUES)[number];
+export type CareStatus = (typeof CARE_STATUS_VALUES)[number];
+export type StockCategory = (typeof STOCK_CATEGORY_VALUES)[number];
+export type StockUnit = (typeof STOCK_UNIT_VALUES)[number];
+export type MovementType = (typeof MOVEMENT_VALUES)[number];
 
-/** Fotoğraf yokken kullanılan özgün çizimin parametreleri. */
+/** Who did something. The name is a copy, so history stays readable after they leave. */
+export interface Actor {
+  id: string;
+  name: string;
+}
+
+/** Parameters of the drawing shown when an animal has no photo. Colours are '#RRGGBB'. */
 export interface AnimalArt {
   coat: string;
   accent: string;
@@ -28,20 +52,20 @@ export interface AnimalArt {
 
 export interface ClosedInfo {
   reason: CloseReason;
-  date: ISODate;
+  date: IsoDate;
   note: string;
 }
 
 export interface Animal {
   id: string;
-  /** İnsanların kullandığı kayıt numarası, ör. BD-2026-014 */
+  /** The number people use, e.g. BD-2026-014. */
   code: string;
   name: string;
   species: Species;
   sex: Sex;
-  /** Tahmini doğum ayı 'YYYY-MM'. Yaş buradan hesaplanır, böylece zamanla eskimez. */
+  /** Estimated month of birth, 'YYYY-MM'. Age is derived from it, so it never goes stale. */
   estimatedBirth: string;
-  intakeDate: ISODate;
+  intakeDate: IsoDate;
   location: string;
   microchip: string;
   sterilized: YesNoUnknown;
@@ -49,87 +73,111 @@ export interface Animal {
   adoptionStatus: AdoptionStatus;
   notes: string;
   art: AnimalArt;
-  /** Küçültülmüş JPEG (data URL). İsteğe bağlı. */
   photo?: string;
   closed?: ClosedInfo;
+  /** Goes up each time the details are edited. Used to detect conflicting edits. */
+  version: number;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
-
-export type CareType = 'muayene' | 'asi' | 'tedavi' | 'bakim' | 'kontrol';
-export type CareStatus = 'planlandi' | 'tamamlandi';
 
 export interface CareRecord {
   id: string;
   animalId: string;
   type: CareType;
   title: string;
-  /** Planlı kayıtta planlanan tarih, tamamlanmış kayıtta işlem tarihi. */
-  date: ISODate;
+  /** The planned day, or the day it was done if it was recorded afterwards. */
+  date: IsoDate;
   status: CareStatus;
-  completedAt?: ISODate;
-  /** İşlemi tamamlandı olarak işaretleyen kişi (planlı kayıtlar için). */
-  completedBy?: string;
+  completedAt?: IsoDate;
+  /** Set only when planned care was marked as done. */
+  completedBy?: Actor;
   notes: string;
-  enteredBy: string;
+  createdBy: Actor;
   createdAt: Timestamp;
 }
-
-export type StockCategory = 'mama' | 'ilac' | 'temizlik' | 'malzeme';
-export type StockUnit = 'kg' | 'adet' | 'kutu' | 'paket' | 'litre';
 
 export interface StockItem {
   id: string;
   name: string;
+  /** The name in lower case. Two items may not share it. */
+  nameKey: string;
   category: StockCategory;
   unit: StockUnit;
   minLevel: number;
+  /** Current amount. Only stock movements change it. */
+  quantity: number;
+  /** Once true, the unit can no longer change. */
+  hasMovements: boolean;
+  /** Goes up each time the details are edited. Movements do not change it. */
+  version: number;
   createdAt: Timestamp;
 }
-
-export type MovementType = 'giris' | 'cikis';
 
 export interface StockMovement {
   id: string;
   itemId: string;
   type: MovementType;
   quantity: number;
-  date: ISODate;
+  date: IsoDate;
   note: string;
-  enteredBy: string;
+  /** The starting amount entered when the item was created. */
+  isOpening?: true;
+  /** Set on a correction: the movement it cancels. */
+  reversalOf?: string;
+  /** Set on a cancelled movement: the correction that cancelled it. */
+  reversedBy?: string;
+  createdBy: Actor;
   createdAt: Timestamp;
 }
 
-export type EventKind =
-  | 'hayvan-kaydi'
-  | 'hayvan-duzenleme'
-  | 'saglik-durumu'
-  | 'sahiplendirme-durumu'
-  | 'bakim-eklendi'
-  | 'bakim-planlandi'
-  | 'bakim-tamamlandi'
-  | 'kayit-kapandi'
-  | 'kayit-acildi'
-  | 'stok-urun'
-  | 'stok-hareket';
+/** Animal details whose changes are listed in the activity log. */
+export type AnimalField =
+  | 'name'
+  | 'species'
+  | 'sex'
+  | 'estimatedBirth'
+  | 'intakeDate'
+  | 'location'
+  | 'microchip'
+  | 'sterilized'
+  | 'notes'
+  | 'art'
+  | 'photo';
 
-/** İşlem günlüğü: her değişiklik buraya bir satır olarak düşer. */
-export interface HistoryEvent {
-  id: string;
-  at: Timestamp;
-  kind: EventKind;
-  text: string;
-  enteredBy: string;
-  animalId?: string;
-  itemId?: string;
+interface CareEventData {
+  animalId: string;
+  careType: CareType;
+  title: string;
 }
 
-export interface AppData {
-  version: 1;
-  seededOn: ISODate;
-  animals: Animal[];
-  care: CareRecord[];
-  stockItems: StockItem[];
-  movements: StockMovement[];
-  events: HistoryEvent[];
+interface StockEventData {
+  itemId: string;
+  itemName: string;
+  unit: StockUnit;
+  movement: MovementType;
+  quantity: number;
 }
+
+/** What happened, as data. The UI words it. */
+export type EventData =
+  | { kind: 'animal-created'; animalId: string; name: string; code: string }
+  | { kind: 'animal-updated'; animalId: string; fields: AnimalField[] }
+  | { kind: 'health-changed'; animalId: string; from: HealthStatus; to: HealthStatus }
+  | {
+      kind: 'adoption-changed' | 'adoption-reverted';
+      animalId: string;
+      from: AdoptionStatus;
+      to: AdoptionStatus;
+      note: string;
+    }
+  | { kind: 'animal-closed'; animalId: string; reason: CloseReason; note: string }
+  | { kind: 'animal-reopened'; animalId: string }
+  | ({
+      kind: 'care-planned' | 'care-recorded' | 'care-completed' | 'care-reopened';
+    } & CareEventData)
+  | { kind: 'stock-item-created' | 'stock-item-updated'; itemId: string; itemName: string }
+  | ({ kind: 'stock-moved' | 'stock-reversed' } & StockEventData);
+
+/** One line of the activity log. Every change writes at least one. */
+export type HistoryEvent = EventData & { id: string; at: Timestamp; by: Actor };

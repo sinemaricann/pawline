@@ -2,9 +2,12 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Download, Plus } from 'lucide-react';
 import { useData } from '../data/DataContext';
-import { formatShort, today } from '@bakim-defteri/domain/dates';
-import { CARE_TYPE, options } from '@bakim-defteri/domain/labels';
-import { addCare, activeAnimalIds, type CareInput } from '@bakim-defteri/domain/ops';
+import type { CareInput } from '@bakim-defteri/domain/schemas';
+import { openAnimalIds } from '@bakim-defteri/domain/selectors';
+import { formatShort } from '../lib/format';
+import { today } from '../lib/clock';
+import { addCare } from '../data/commands';
+import { CARE_TYPE, options } from '../lib/labels';
 import type { CareStatus, CareType } from '@bakim-defteri/domain/types';
 import { CareRow } from '../components/CareRow';
 import {
@@ -24,7 +27,7 @@ import { exportCare } from '../lib/exports';
 export function CareList() {
   const { data } = useData();
   const [params, setParams] = useSearchParams();
-  const tab = (params.get('durum') as CareStatus | null) ?? 'planlandi';
+  const tab = (params.get('durum') as CareStatus | null) ?? 'planned';
   const type = (params.get('tur') as CareType | null) ?? '';
   const animalId = params.get('hayvan') ?? '';
 
@@ -35,15 +38,15 @@ export function CareList() {
     setParams(next, { replace: true });
   }
 
-  const active = activeAnimalIds(data);
+  const active = openAnimalIds(data.animals);
   const list = useMemo(() => {
     return data.care
       .filter((c) => c.status === tab)
       .filter((c) => !type || c.type === type)
       .filter((c) => !animalId || c.animalId === animalId)
-      .filter((c) => tab === 'tamamlandi' || active.has(c.animalId))
+      .filter((c) => tab === 'completed' || active.has(c.animalId))
       .sort((a, b) =>
-        tab === 'planlandi'
+        tab === 'planned'
           ? a.date.localeCompare(b.date)
           : (b.completedAt ?? b.date).localeCompare(a.completedAt ?? a.date),
       );
@@ -80,15 +83,15 @@ export function CareList() {
 
       <div className="filters">
         <div className="seg" role="radiogroup" aria-label="Durum">
-          {(['planlandi', 'tamamlandi'] as CareStatus[]).map((s) => (
+          {(['planned', 'completed'] as CareStatus[]).map((s) => (
             <button
               key={s}
               role="radio"
               aria-checked={tab === s}
               className={tab === s ? 'is-on' : ''}
-              onClick={() => set('durum', s === 'planlandi' ? '' : s)}
+              onClick={() => set('durum', s === 'planned' ? '' : s)}
             >
-              {s === 'planlandi' ? 'Planlanan' : 'Tamamlanan'}
+              {s === 'planned' ? 'Planlanan' : 'Tamamlanan'}
             </button>
           ))}
         </div>
@@ -119,10 +122,10 @@ export function CareList() {
       </div>
 
       {list.length === 0 ? (
-        <Empty title={tab === 'planlandi' ? 'Planlanmış işlem yok' : 'Tamamlanmış kayıt yok'}>
+        <Empty title={tab === 'planned' ? 'Planlanmış işlem yok' : 'Tamamlanmış kayıt yok'}>
           Filtreleri değiştirin ya da <Link to="/bakim/yeni">yeni bir kayıt ekleyin</Link>.
         </Empty>
-      ) : tab === 'planlandi' ? (
+      ) : tab === 'planned' ? (
         <ul className="care-list">
           {list.map((c) => (
             <CareRow key={c.id} rec={c} />
@@ -152,7 +155,7 @@ export function CareList() {
                       {c.title}
                       {c.notes && <span className="cell-note">{c.notes}</span>}
                     </td>
-                    <td>{c.completedBy ?? c.enteredBy}</td>
+                    <td>{(c.completedBy ?? c.createdBy).name}</td>
                   </tr>
                 );
               })}
@@ -160,12 +163,14 @@ export function CareList() {
           </table>
         </div>
       )}
-      {tab === 'planlandi' && list.some((c) => c.date < t) && (
+      {tab === 'planned' && list.some((c) => c.date < t) && (
         <p className="field-hint">Kırmızı kenarlı satırların planlanan tarihi geçmiş.</p>
       )}
     </div>
   );
 }
+
+type CareForm = CareInput & { animalId: string };
 
 export function CareForm() {
   const { data, apply } = useData();
@@ -175,17 +180,17 @@ export function CareForm() {
   const candidates = data.animals
     .filter((a) => !a.closed)
     .sort((a, b) => a.name.localeCompare(b.name, 'tr'));
-  const [form, setForm] = useState<CareInput>({
+  const [form, setForm] = useState<CareForm>({
     animalId: candidates.some((a) => a.id === preset) ? preset : '',
-    type: 'muayene',
+    type: 'exam',
     title: '',
     date: today(),
-    status: 'tamamlandi',
+    status: 'completed',
     notes: '',
   });
   const { by, setBy, remember } = useEnteredBy();
   const { errors, formError, run } = useFormErrors();
-  const set = <K extends keyof CareInput>(k: K, v: CareInput[K]) =>
+  const set = <K extends keyof CareForm>(k: K, v: CareForm[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
 
   function submit(e: FormEvent) {
@@ -193,7 +198,7 @@ export function CareForm() {
     run(() => {
       const ok = apply(
         (d) => addCare(d, form, by),
-        form.status === 'planlandi' ? 'İşlem planlandı.' : 'Bakım kaydı eklendi.',
+        form.status === 'planned' ? 'İşlem planlandı.' : 'Bakım kaydı eklendi.',
       );
       if (ok) {
         remember();
@@ -214,7 +219,7 @@ export function CareForm() {
     );
   }
 
-  const planned = form.status === 'planlandi';
+  const planned = form.status === 'planned';
 
   return (
     <div className="page narrow">
@@ -246,7 +251,7 @@ export function CareForm() {
               role="radio"
               aria-checked={!planned}
               className={!planned ? 'is-on' : ''}
-              onClick={() => set('status', 'tamamlandi')}
+              onClick={() => set('status', 'completed')}
             >
               Yapıldı
             </button>
@@ -258,7 +263,7 @@ export function CareForm() {
               onClick={() =>
                 setForm((f) => ({
                   ...f,
-                  status: 'planlandi',
+                  status: 'planned',
                   date: f.date <= today() ? '' : f.date,
                 }))
               }

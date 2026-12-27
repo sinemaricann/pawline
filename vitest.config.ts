@@ -1,7 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
-// Shelters work in Turkish time. Pinning it keeps date tests identical on every machine.
-process.env.TZ = 'Europe/Istanbul';
+// Deliberately not the shelter's timezone: a rule that reads the machine's clock settings
+// instead of the shelter's will fail here, as it would on a server.
+process.env.TZ = 'America/Los_Angeles';
 
 export default defineConfig({
   test: {

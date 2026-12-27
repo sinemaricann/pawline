@@ -5,19 +5,6 @@ import type { Animal, AnimalArt as Art, Species } from '@bakim-defteri/domain/ty
 
 const INK = '#2A2521';
 
-// Önceki sürümlerin arka planları; tarayıcıda kayıtlı eski veriler de güncel
-// paletle görünsün diye çizim sırasında eşlenir.
-const LEGACY_BG: Record<string, string> = {
-  '#DCE4D3': '#DCE9F5',
-  '#EBDACA': '#E7DFF2',
-  '#ECE5D5': '#F9E7B5',
-  '#D3DCC6': '#EAC5C5',
-  '#DCE4DD': '#DCE9F5',
-  '#DFE4E9': '#E7DFF2',
-  '#E6E8EA': '#F9E7B5',
-  '#D5DEDA': '#EAC5C5',
-};
-
 function isDark(hex: string) {
   const n = parseInt(hex.slice(1), 16);
   const r = (n >> 16) & 255;
@@ -35,13 +22,13 @@ function Dog({ art }: { art: Art }) {
       <ellipse cx="120" cy="196" rx="74" ry="52" fill={coat} />
       <path d="M96 150 Q120 168 144 150 L150 180 L90 180 Z" fill={accent} opacity="0.35" />
       {/* dik kulaklar başın arkasında */}
-      {ears !== 'yatik' && (
+      {ears !== 'floppy' && (
         <g>
           <path d="M80 76 L70 24 L112 54 Z" fill={accent} />
           <path d="M160 76 L170 24 L128 54 Z" fill={accent} />
           <path d="M84 68 L77 36 L104 56 Z" fill={muzzle} opacity="0.55" />
           <path d="M156 68 L163 36 L136 56 Z" fill={muzzle} opacity="0.55" />
-          {ears === 'yari' && (
+          {ears === 'semi' && (
             <g>
               <path d="M70 24 L90 39 L74 47 Z" fill={accent} />
               <path d="M170 24 L150 39 L166 47 Z" fill={accent} />
@@ -53,10 +40,12 @@ function Dog({ art }: { art: Art }) {
       )}
       {/* baş */}
       <ellipse cx="120" cy="94" rx="47" ry="45" fill={coat} />
-      {marking === 'alin' && <path d="M113 52 Q120 48 127 52 L131 104 L109 104 Z" fill={muzzle} />}
-      {marking === 'goz' && <ellipse cx="102" cy="86" rx="15" ry="13" fill={accent} />}
+      {marking === 'forehead' && (
+        <path d="M113 52 Q120 48 127 52 L131 104 L109 104 Z" fill={muzzle} />
+      )}
+      {marking === 'eye' && <ellipse cx="102" cy="86" rx="15" ry="13" fill={accent} />}
       {/* yatık kulaklar başın önünde */}
-      {ears === 'yatik' && (
+      {ears === 'floppy' && (
         <g>
           <path d="M84 60 C60 58 50 96 60 126 C67 134 82 124 88 98 Z" fill={accent} />
           <path d="M156 60 C180 58 190 96 180 126 C173 134 158 124 152 98 Z" fill={accent} />
@@ -109,7 +98,7 @@ function Cat({ art }: { art: Art }) {
         <path d="M168 96 L156 98" />
         <path d="M166 106 L155 106" />
       </g>
-      {marking === 'goz' && <ellipse cx="102" cy="92" rx="15" ry="12" fill={accent} />}
+      {marking === 'eye' && <ellipse cx="102" cy="92" rx="15" ry="12" fill={accent} />}
       <ellipse cx="111" cy="114" rx="12" ry="10" fill={muzzle} />
       <ellipse cx="129" cy="114" rx="12" ry="10" fill={muzzle} />
       {dark && (
@@ -148,8 +137,8 @@ export function ArtSvg({ art, species, title }: { art: Art; species: Species; ti
       aria-hidden={title ? undefined : true}
       aria-label={title}
     >
-      <rect width="240" height="180" fill={LEGACY_BG[art.bg] ?? art.bg} />
-      {species === 'kedi' ? <Cat art={art} /> : <Dog art={art} />}
+      <rect width="240" height="180" fill={art.bg} />
+      {species === 'cat' ? <Cat art={art} /> : <Dog art={art} />}
     </svg>
   );
 }

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useData } from '../data/DataContext';
-import { ADOPTION, options } from '@bakim-defteri/domain/labels';
-import { setAdoptionStatus } from '@bakim-defteri/domain/ops';
+import { ADOPTION, options } from '../lib/labels';
+import { revertAdoptionStatus, setAdoptionStatus } from '../data/commands';
 import type { AdoptionStatus, Animal } from '@bakim-defteri/domain/types';
 import {
   EnteredByField,
@@ -12,23 +12,31 @@ import {
   useFormErrors,
 } from './ui';
 
-/** Sahiplendirme durumunu not ile değiştirir; değişiklik işlem geçmişine düşer. */
+/** Changes the adoption status with an optional note. */
 export function AdoptionChanger({ animal, onDone }: { animal: Animal; onDone: () => void }) {
   const { apply } = useData();
   const [status, setStatus] = useState<AdoptionStatus>(animal.adoptionStatus);
   const [note, setNote] = useState('');
   const { by, setBy, remember } = useEnteredBy();
   const { errors, formError, run } = useFormErrors();
-  const isReturn = animal.adoptionStatus === 'sahiplendirildi' && status !== 'sahiplendirildi';
+  const isReturn = animal.adoptionStatus === 'adopted' && status !== 'adopted';
 
   function submit(e: FormEvent) {
     e.preventDefault();
     if (status === animal.adoptionStatus) return onDone();
     run(() => {
       const ok = apply(
-        (d) => setAdoptionStatus(d, animal.id, status, note, by),
+        (d) => setAdoptionStatus(d, animal.id, { status, note }, by),
         `${animal.name}: ${ADOPTION[status]}.`,
-        { undoable: true },
+        {
+          undo: (d) =>
+            revertAdoptionStatus(
+              d,
+              animal.id,
+              { previous: animal.adoptionStatus, current: status },
+              by,
+            ),
+        },
       );
       if (ok) {
         remember();
