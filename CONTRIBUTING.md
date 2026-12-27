@@ -6,12 +6,13 @@ Rules marked **[auto]** are enforced by `npm run check`. Reviewers check the res
 
 ## Quick start
 
-You need Node 22.12 or newer.
+You need Node 24 or newer, and Java 21 or newer for the integration tests.
 
 ```bash
 npm ci
 npm run dev             # start the app
 npm run check           # format, lint, types, unit tests, build
+npm run test:integration  # server and security rules, on local emulators
 npm run test:feature    # browser tests; uses your installed Chrome
 npm run format          # fix formatting
 ```
@@ -22,8 +23,9 @@ npm run format          # fix formatting
 | ------------------ | ------------------------------------------------------------ | ------------------------------- |
 | `packages/domain/` | Data types, validation and business rules, as pure functions | React, Firebase, browser APIs   |
 | `apps/web/`        | The React app                                                | Business rules                  |
-| `functions/`       | Cloud Functions (from phase 2)                               | Rules that belong in the domain |
-| `firebase/`        | Security rules and indexes (from phase 2)                    |                                 |
+| `functions/`       | Cloud Functions                                              | Rules that belong in the domain |
+| `firebase/`        | Security rules and indexes                                   |                                 |
+| `scripts/`         | Sample data and creating a shelter                           |                                 |
 | `test/`            | All tests                                                    |                                 |
 
 - The domain package never imports React or Firebase. **[auto]**
@@ -83,12 +85,12 @@ The prototype still has some Turkish comments and hard-coded text. Convert them 
 
 ## Tests
 
-| You changed                 | You add                                              |
-| --------------------------- | ---------------------------------------------------- |
-| A business rule             | A unit test in `test/unit/`                          |
-| A function or security rule | An integration test in `test/integration/` (phase 2) |
-| Something users do          | A feature test in `test/feature/`                    |
-| A bug                       | A test that failed before the fix                    |
+| You changed                 | You add                                    |
+| --------------------------- | ------------------------------------------ |
+| A business rule             | A unit test in `test/unit/`                |
+| A function or security rule | An integration test in `test/integration/` |
+| Something users do          | A feature test in `test/feature/`          |
+| A bug                       | A test that failed before the fix          |
 
 - Name a test after the behaviour it protects: "can be emptied but never goes below zero".
 - Fix the clock in date tests. Never depend on today's date or the machine's timezone.
@@ -138,6 +140,7 @@ To release:
 ### Done means
 
 - [ ] `npm run check` passes, and `npm run test:feature` if users can notice the change
+- [ ] `npm run test:integration` passes, if the domain, functions or security rules changed
 - [ ] New behaviour has tests at the right level
 - [ ] Access from another shelter is tested, if data access changed
 - [ ] Screens were checked at phone width and with a keyboard
