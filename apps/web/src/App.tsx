@@ -1,19 +1,19 @@
-import { HashRouter, Route, Routes } from 'react-router-dom'
-import { DataProvider } from './data/DataContext'
-import { localStorageAdapter } from './data/storage'
-import { Layout } from './components/Layout'
-import { Today } from './pages/Today'
-import { Animals } from './pages/Animals'
-import { AnimalDetail } from './pages/AnimalDetail'
-import { AnimalFormPage } from './pages/AnimalForm'
-import { CareForm, CareList } from './pages/Care'
-import { MovementPage, StockItemFormPage, StockItemPage, StockList } from './pages/Stock'
-import { Adoption } from './pages/Adoption'
-import { About } from './pages/About'
-import { NotFound } from './pages/NotFound'
+import { HashRouter, Route, Routes } from 'react-router-dom';
+import { DataProvider } from './data/DataContext';
+import { localStorageAdapter } from './data/storage';
+import { Layout } from './components/Layout';
+import { Today } from './pages/Today';
+import { Animals } from './pages/Animals';
+import { AnimalDetail } from './pages/AnimalDetail';
+import { AnimalFormPage } from './pages/AnimalForm';
+import { CareForm, CareList } from './pages/Care';
+import { MovementPage, StockItemFormPage, StockItemPage, StockList } from './pages/Stock';
+import { Adoption } from './pages/Adoption';
+import { About } from './pages/About';
+import { NotFound } from './pages/NotFound';
 
 // Depolama burada seçilir. Gerçek veritabanına geçişte yalnızca bu satır değişir.
-const adapter = localStorageAdapter()
+const adapter = localStorageAdapter();
 
 export function App() {
   return (
@@ -41,5 +41,5 @@ export function App() {
         </Routes>
       </HashRouter>
     </DataProvider>
-  )
+  );
 }

@@ -1,12 +1,12 @@
-import { useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Download, Plus } from 'lucide-react'
-import { useData } from '../data/DataContext'
-import { formatShort, today } from '@bakim-defteri/domain/dates'
-import { CARE_TYPE, options } from '@bakim-defteri/domain/labels'
-import { addCare, activeAnimalIds, type CareInput } from '@bakim-defteri/domain/ops'
-import type { CareStatus, CareType } from '@bakim-defteri/domain/types'
-import { CareRow } from '../components/CareRow'
+import { useMemo, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Download, Plus } from 'lucide-react';
+import { useData } from '../data/DataContext';
+import { formatShort, today } from '@bakim-defteri/domain/dates';
+import { CARE_TYPE, options } from '@bakim-defteri/domain/labels';
+import { addCare, activeAnimalIds, type CareInput } from '@bakim-defteri/domain/ops';
+import type { CareStatus, CareType } from '@bakim-defteri/domain/types';
+import { CareRow } from '../components/CareRow';
 import {
   Empty,
   EnteredByField,
@@ -18,24 +18,24 @@ import {
   TextField,
   useEnteredBy,
   useFormErrors,
-} from '../components/ui'
-import { exportCare } from '../lib/exports'
+} from '../components/ui';
+import { exportCare } from '../lib/exports';
 
 export function CareList() {
-  const { data } = useData()
-  const [params, setParams] = useSearchParams()
-  const tab = (params.get('durum') as CareStatus | null) ?? 'planlandi'
-  const type = (params.get('tur') as CareType | null) ?? ''
-  const animalId = params.get('hayvan') ?? ''
+  const { data } = useData();
+  const [params, setParams] = useSearchParams();
+  const tab = (params.get('durum') as CareStatus | null) ?? 'planlandi';
+  const type = (params.get('tur') as CareType | null) ?? '';
+  const animalId = params.get('hayvan') ?? '';
 
   function set(key: string, value: string) {
-    const next = new URLSearchParams(params)
-    if (value) next.set(key, value)
-    else next.delete(key)
-    setParams(next, { replace: true })
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
   }
 
-  const active = activeAnimalIds(data)
+  const active = activeAnimalIds(data);
   const list = useMemo(() => {
     return data.care
       .filter((c) => c.status === tab)
@@ -46,11 +46,11 @@ export function CareList() {
         tab === 'planlandi'
           ? a.date.localeCompare(b.date)
           : (b.completedAt ?? b.date).localeCompare(a.completedAt ?? a.date),
-      )
-  }, [data.care, tab, type, animalId, active])
+      );
+  }, [data.care, tab, type, animalId, active]);
 
-  const animalsSorted = [...data.animals].sort((a, b) => a.name.localeCompare(b.name, 'tr'))
-  const t = today()
+  const animalsSorted = [...data.animals].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+  const t = today();
 
   return (
     <div className="page">
@@ -59,11 +59,18 @@ export function CareList() {
         sub="Muayene, aşı, tedavi notu, bakım işlemi ve kontroller. Sistem yalnızca girilen bilgiyi kaydeder."
         actions={
           <>
-            <button className="btn btn-ghost" onClick={() => exportCare(data, list)} disabled={list.length === 0}>
+            <button
+              className="btn btn-ghost"
+              onClick={() => exportCare(data, list)}
+              disabled={list.length === 0}
+            >
               <Download size={16} aria-hidden />
               CSV
             </button>
-            <Link className="btn btn-primary" to={`/bakim/yeni${animalId ? `?hayvan=${animalId}` : ''}`}>
+            <Link
+              className="btn btn-primary"
+              to={`/bakim/yeni${animalId ? `?hayvan=${animalId}` : ''}`}
+            >
               <Plus size={16} aria-hidden />
               Yeni kayıt
             </Link>
@@ -74,7 +81,13 @@ export function CareList() {
       <div className="filters">
         <div className="seg" role="radiogroup" aria-label="Durum">
           {(['planlandi', 'tamamlandi'] as CareStatus[]).map((s) => (
-            <button key={s} role="radio" aria-checked={tab === s} className={tab === s ? 'is-on' : ''} onClick={() => set('durum', s === 'planlandi' ? '' : s)}>
+            <button
+              key={s}
+              role="radio"
+              aria-checked={tab === s}
+              className={tab === s ? 'is-on' : ''}
+              onClick={() => set('durum', s === 'planlandi' ? '' : s)}
+            >
               {s === 'planlandi' ? 'Planlanan' : 'Tamamlanan'}
             </button>
           ))}
@@ -129,7 +142,7 @@ export function CareList() {
             </thead>
             <tbody>
               {list.map((c) => {
-                const a = data.animals.find((x) => x.id === c.animalId)
+                const a = data.animals.find((x) => x.id === c.animalId);
                 return (
                   <tr key={c.id}>
                     <td className="nowrap">{formatShort(c.completedAt ?? c.date)}</td>
@@ -141,7 +154,7 @@ export function CareList() {
                     </td>
                     <td>{c.completedBy ?? c.enteredBy}</td>
                   </tr>
-                )
+                );
               })}
             </tbody>
           </table>
@@ -151,15 +164,17 @@ export function CareList() {
         <p className="field-hint">Kırmızı kenarlı satırların planlanan tarihi geçmiş.</p>
       )}
     </div>
-  )
+  );
 }
 
 export function CareForm() {
-  const { data, apply } = useData()
-  const navigate = useNavigate()
-  const [params] = useSearchParams()
-  const preset = params.get('hayvan') ?? ''
-  const candidates = data.animals.filter((a) => !a.closed).sort((a, b) => a.name.localeCompare(b.name, 'tr'))
+  const { data, apply } = useData();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const preset = params.get('hayvan') ?? '';
+  const candidates = data.animals
+    .filter((a) => !a.closed)
+    .sort((a, b) => a.name.localeCompare(b.name, 'tr'));
   const [form, setForm] = useState<CareInput>({
     animalId: candidates.some((a) => a.id === preset) ? preset : '',
     type: 'muayene',
@@ -167,21 +182,25 @@ export function CareForm() {
     date: today(),
     status: 'tamamlandi',
     notes: '',
-  })
-  const { by, setBy, remember } = useEnteredBy()
-  const { errors, formError, run } = useFormErrors()
-  const set = <K extends keyof CareInput>(k: K, v: CareInput[K]) => setForm((f) => ({ ...f, [k]: v }))
+  });
+  const { by, setBy, remember } = useEnteredBy();
+  const { errors, formError, run } = useFormErrors();
+  const set = <K extends keyof CareInput>(k: K, v: CareInput[K]) =>
+    setForm((f) => ({ ...f, [k]: v }));
 
   function submit(e: FormEvent) {
-    e.preventDefault()
+    e.preventDefault();
     run(() => {
-      const ok = apply((d) => addCare(d, form, by), form.status === 'planlandi' ? 'İşlem planlandı.' : 'Bakım kaydı eklendi.')
+      const ok = apply(
+        (d) => addCare(d, form, by),
+        form.status === 'planlandi' ? 'İşlem planlandı.' : 'Bakım kaydı eklendi.',
+      );
       if (ok) {
-        remember()
-        navigate(`/hayvanlar/${form.animalId}`)
+        remember();
+        navigate(`/hayvanlar/${form.animalId}`);
       }
-      return ok
-    })
+      return ok;
+    });
   }
 
   if (candidates.length === 0) {
@@ -192,10 +211,10 @@ export function CareForm() {
           Önce <Link to="/hayvanlar/yeni">bir hayvan kaydı oluşturun</Link>.
         </Empty>
       </div>
-    )
+    );
   }
 
-  const planned = form.status === 'planlandi'
+  const planned = form.status === 'planlandi';
 
   return (
     <div className="page narrow">
@@ -205,7 +224,13 @@ export function CareForm() {
         <fieldset>
           <Field label="Hayvan" error={errors.animalId}>
             {(id, d) => (
-              <select id={id} value={form.animalId} onChange={(e) => set('animalId', e.target.value)} aria-invalid={Boolean(errors.animalId)} aria-describedby={d}>
+              <select
+                id={id}
+                value={form.animalId}
+                onChange={(e) => set('animalId', e.target.value)}
+                aria-invalid={Boolean(errors.animalId)}
+                aria-describedby={d}
+              >
                 <option value="">Seçin…</option>
                 {candidates.map((a) => (
                   <option key={a.id} value={a.id}>
@@ -216,7 +241,13 @@ export function CareForm() {
             )}
           </Field>
           <div className="seg seg-full" role="radiogroup" aria-label="Kayıt durumu">
-            <button type="button" role="radio" aria-checked={!planned} className={!planned ? 'is-on' : ''} onClick={() => set('status', 'tamamlandi')}>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!planned}
+              className={!planned ? 'is-on' : ''}
+              onClick={() => set('status', 'tamamlandi')}
+            >
               Yapıldı
             </button>
             <button
@@ -224,13 +255,24 @@ export function CareForm() {
               role="radio"
               aria-checked={planned}
               className={planned ? 'is-on' : ''}
-              onClick={() => setForm((f) => ({ ...f, status: 'planlandi', date: f.date <= today() ? '' : f.date }))}
+              onClick={() =>
+                setForm((f) => ({
+                  ...f,
+                  status: 'planlandi',
+                  date: f.date <= today() ? '' : f.date,
+                }))
+              }
             >
               İleri tarihe planla
             </button>
           </div>
           <div className="grid-2">
-            <SelectField label="Kayıt türü" options={options(CARE_TYPE)} value={form.type} onValue={(v) => set('type', v)} />
+            <SelectField
+              label="Kayıt türü"
+              options={options(CARE_TYPE)}
+              value={form.type}
+              onValue={(v) => set('type', v)}
+            />
             <TextField
               label={planned ? 'Planlanan tarih' : 'İşlem tarihi'}
               type="date"
@@ -268,5 +310,5 @@ export function CareForm() {
         </div>
       </form>
     </div>
-  )
+  );
 }

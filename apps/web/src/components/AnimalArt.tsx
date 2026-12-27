@@ -1,9 +1,9 @@
 // Fotoğraf yokken gösterilen özgün portre çizimi. Parametrik olduğu için her
 // hayvan için ayrı dosya gerekmez ve lisans sorunu yoktur.
 
-import type { Animal, AnimalArt as Art, Species } from '@bakim-defteri/domain/types'
+import type { Animal, AnimalArt as Art, Species } from '@bakim-defteri/domain/types';
 
-const INK = '#2A2521'
+const INK = '#2A2521';
 
 // Önceki sürümlerin arka planları; tarayıcıda kayıtlı eski veriler de güncel
 // paletle görünsün diye çizim sırasında eşlenir.
@@ -16,19 +16,19 @@ const LEGACY_BG: Record<string, string> = {
   '#DFE4E9': '#E7DFF2',
   '#E6E8EA': '#F9E7B5',
   '#D5DEDA': '#EAC5C5',
-}
+};
 
 function isDark(hex: string) {
-  const n = parseInt(hex.slice(1), 16)
-  const r = (n >> 16) & 255
-  const g = (n >> 8) & 255
-  const b = n & 255
-  return 0.299 * r + 0.587 * g + 0.114 * b < 90
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b < 90;
 }
 
 function Dog({ art }: { art: Art }) {
-  const { coat, accent, muzzle, ears, marking } = art
-  const dark = isDark(coat)
+  const { coat, accent, muzzle, ears, marking } = art;
+  const dark = isDark(coat);
   return (
     <g>
       {/* omuzlar */}
@@ -85,12 +85,12 @@ function Dog({ art }: { art: Art }) {
         fill="none"
       />
     </g>
-  )
+  );
 }
 
 function Cat({ art }: { art: Art }) {
-  const { coat, accent, muzzle, marking } = art
-  const dark = isDark(coat)
+  const { coat, accent, muzzle, marking } = art;
+  const dark = isDark(coat);
   return (
     <g>
       <ellipse cx="120" cy="198" rx="66" ry="50" fill={coat} />
@@ -123,7 +123,13 @@ function Cat({ art }: { art: Art }) {
       <ellipse cx="102" cy="92" rx="1.8" ry="5" fill={INK} />
       <ellipse cx="138" cy="92" rx="1.8" ry="5" fill={INK} />
       <path d="M114 106 L126 106 L120 112 Z" fill="#B46F63" />
-      <path d="M120 112 L120 117 M120 117 Q115 122 110 119 M120 117 Q125 122 130 119" stroke={INK} strokeWidth="1.8" strokeLinecap="round" fill="none" />
+      <path
+        d="M120 112 L120 117 M120 117 Q115 122 110 119 M120 117 Q125 122 130 119"
+        stroke={INK}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        fill="none"
+      />
       <g stroke={INK} strokeWidth="1.1" opacity="0.55" strokeLinecap="round">
         <path d="M100 115 L72 110" />
         <path d="M100 119 L72 122" />
@@ -131,24 +137,33 @@ function Cat({ art }: { art: Art }) {
         <path d="M140 119 L168 122" />
       </g>
     </g>
-  )
+  );
 }
 
 export function ArtSvg({ art, species, title }: { art: Art; species: Species; title?: string }) {
   return (
-    <svg viewBox="0 0 240 180" role={title ? 'img' : undefined} aria-hidden={title ? undefined : true} aria-label={title}>
+    <svg
+      viewBox="0 0 240 180"
+      role={title ? 'img' : undefined}
+      aria-hidden={title ? undefined : true}
+      aria-label={title}
+    >
       <rect width="240" height="180" fill={LEGACY_BG[art.bg] ?? art.bg} />
       {species === 'kedi' ? <Cat art={art} /> : <Dog art={art} />}
     </svg>
-  )
+  );
 }
 
 /** Hayvanın fotoğrafı varsa onu, yoksa çizimini gösterir. */
 export function AnimalPortrait({ animal, className }: { animal: Animal; className?: string }) {
-  const label = `${animal.name} için ${animal.photo ? 'fotoğraf' : 'çizim'}`
+  const label = `${animal.name} için ${animal.photo ? 'fotoğraf' : 'çizim'}`;
   return (
     <div className={`portrait ${className ?? ''}`}>
-      {animal.photo ? <img src={animal.photo} alt={label} /> : <ArtSvg art={animal.art} species={animal.species} title={label} />}
+      {animal.photo ? (
+        <img src={animal.photo} alt={label} />
+      ) : (
+        <ArtSvg art={animal.art} species={animal.species} title={label} />
+      )}
     </div>
-  )
+  );
 }

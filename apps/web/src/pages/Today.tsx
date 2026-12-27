@@ -1,22 +1,28 @@
-import { Link } from 'react-router-dom'
-import { ArrowRightLeft, Plus, Stethoscope } from 'lucide-react'
-import { useData } from '../data/DataContext'
-import { formatLong, formatTimestamp, formatWeekday, today } from '@bakim-defteri/domain/dates'
-import { STOCK_UNIT } from '@bakim-defteri/domain/labels'
-import { criticalItems, formatQty, pendingCare, recentEvents, upcomingCare } from '@bakim-defteri/domain/ops'
-import { CareRow } from '../components/CareRow'
-import { Empty, Section } from '../components/ui'
+import { Link } from 'react-router-dom';
+import { ArrowRightLeft, Plus, Stethoscope } from 'lucide-react';
+import { useData } from '../data/DataContext';
+import { formatLong, formatTimestamp, formatWeekday, today } from '@bakim-defteri/domain/dates';
+import { STOCK_UNIT } from '@bakim-defteri/domain/labels';
+import {
+  criticalItems,
+  formatQty,
+  pendingCare,
+  recentEvents,
+  upcomingCare,
+} from '@bakim-defteri/domain/ops';
+import { CareRow } from '../components/CareRow';
+import { Empty, Section } from '../components/ui';
 
-const UPCOMING_DAYS = 14
+const UPCOMING_DAYS = 14;
 
 export function Today() {
-  const { data } = useData()
-  const t = today()
-  const pending = pendingCare(data, t)
-  const upcoming = upcomingCare(data, UPCOMING_DAYS, t)
-  const critical = criticalItems(data)
-  const recent = recentEvents(data, 6)
-  const overdueCount = pending.filter((c) => c.date < t).length
+  const { data } = useData();
+  const t = today();
+  const pending = pendingCare(data, t);
+  const upcoming = upcomingCare(data, UPCOMING_DAYS, t);
+  const critical = criticalItems(data);
+  const recent = recentEvents(data, 6);
+  const overdueCount = pending.filter((c) => c.date < t).length;
 
   return (
     <div className="page today">
@@ -51,7 +57,9 @@ export function Today() {
         <div className="today-col">
           <Section title="Bekleyen bakım işlemleri" id="s-bekleyen">
             {pending.length === 0 ? (
-              <Empty title="Bekleyen işlem yok">Planlanan tarihi bugün ya da geçmiş olan tüm işlemler tamamlanmış.</Empty>
+              <Empty title="Bekleyen işlem yok">
+                Planlanan tarihi bugün ya da geçmiş olan tüm işlemler tamamlanmış.
+              </Empty>
             ) : (
               <ul className="care-list">
                 {pending.map((c) => (
@@ -114,8 +122,12 @@ export function Today() {
             ) : (
               <ol className="log">
                 {recent.map((e) => {
-                  const animal = e.animalId ? data.animals.find((a) => a.id === e.animalId) : undefined
-                  const item = e.itemId ? data.stockItems.find((i) => i.id === e.itemId) : undefined
+                  const animal = e.animalId
+                    ? data.animals.find((a) => a.id === e.animalId)
+                    : undefined;
+                  const item = e.itemId
+                    ? data.stockItems.find((i) => i.id === e.itemId)
+                    : undefined;
                   return (
                     <li key={e.id}>
                       <time dateTime={e.at}>{formatTimestamp(e.at)}</time>
@@ -129,7 +141,7 @@ export function Today() {
                         {e.enteredBy && <span className="muted"> — {e.enteredBy}</span>}
                       </p>
                     </li>
-                  )
+                  );
                 })}
               </ol>
             )}
@@ -137,5 +149,5 @@ export function Today() {
         </div>
       </div>
     </div>
-  )
+  );
 }

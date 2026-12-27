@@ -27,7 +27,14 @@
           {
             "patterns": [
               {
-                "group": ["react", "react-*", "firebase", "firebase/*", "firebase-*", "@bakim-defteri/web"],
+                "group": [
+                  "react",
+                  "react-*",
+                  "firebase",
+                  "firebase/*",
+                  "firebase-*",
+                  "@bakim-defteri/web"
+                ],
                 "message": "The domain package must not depend on React, Firebase or the web app."
               }
             ]

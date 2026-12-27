@@ -1,7 +1,16 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { useEffect } from 'react'
-import { BookOpen, CalendarCheck, HeartHandshake, Info, Package, PawPrint, Stethoscope, X } from 'lucide-react'
-import { useData } from '../data/DataContext'
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
+import {
+  BookOpen,
+  CalendarCheck,
+  HeartHandshake,
+  Info,
+  Package,
+  PawPrint,
+  Stethoscope,
+  X,
+} from 'lucide-react';
+import { useData } from '../data/DataContext';
 
 const NAV = [
   { to: '/', label: 'Bugün', icon: CalendarCheck, end: true },
@@ -9,16 +18,19 @@ const NAV = [
   { to: '/bakim', label: 'Bakım', icon: Stethoscope },
   { to: '/stok', label: 'Stok', icon: Package },
   { to: '/sahiplendirme', label: 'Sahiplendirme', short: 'Sahiplen.', icon: HeartHandshake },
-]
+];
 
 export const DISCLAIMER =
-  'Patiliköy için bağımsız olarak hazırlanmış bir konsept prototipidir. Tüm kayıtlar örnek amaçlıdır; dernekle resmi bir bağlantısı yoktur.'
+  'Patiliköy için bağımsız olarak hazırlanmış bir konsept prototipidir. Tüm kayıtlar örnek amaçlıdır; dernekle resmi bir bağlantısı yoktur.';
 
 function Toast() {
-  const { toast, dismissToast, undo } = useData()
-  if (!toast) return null
+  const { toast, dismissToast, undo } = useData();
+  if (!toast) return null;
   return (
-    <div className={`toast ${toast.tone === 'error' ? 'toast-error' : ''}`} role={toast.tone === 'error' ? 'alert' : 'status'}>
+    <div
+      className={`toast ${toast.tone === 'error' ? 'toast-error' : ''}`}
+      role={toast.tone === 'error' ? 'alert' : 'status'}
+    >
       <span>{toast.message}</span>
       {toast.canUndo && (
         <button className="toast-action" onClick={undo}>
@@ -29,15 +41,15 @@ function Toast() {
         <X size={16} aria-hidden />
       </button>
     </div>
-  )
+  );
 }
 
 export function Layout() {
-  const { pathname } = useLocation()
+  const { pathname } = useLocation();
   useEffect(() => {
-    window.scrollTo(0, 0)
-    document.getElementById('main')?.focus({ preventScroll: true })
-  }, [pathname])
+    window.scrollTo(0, 0);
+    document.getElementById('main')?.focus({ preventScroll: true });
+  }, [pathname]);
 
   return (
     <div className="app">
@@ -95,5 +107,5 @@ export function Layout() {
       </nav>
       <Toast />
     </div>
-  )
+  );
 }

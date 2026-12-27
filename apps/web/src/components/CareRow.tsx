@@ -1,29 +1,31 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Check } from 'lucide-react'
-import { useData } from '../data/DataContext'
-import { rememberedName } from '../data/storage'
-import { formatShort, relativeDay, today } from '@bakim-defteri/domain/dates'
-import { CARE_TYPE } from '@bakim-defteri/domain/labels'
-import { completeCare, ValidationError } from '@bakim-defteri/domain/ops'
-import type { CareRecord } from '@bakim-defteri/domain/types'
-import { AnimalPortrait } from './AnimalArt'
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Check } from 'lucide-react';
+import { useData } from '../data/DataContext';
+import { rememberedName } from '../data/storage';
+import { formatShort, relativeDay, today } from '@bakim-defteri/domain/dates';
+import { CARE_TYPE } from '@bakim-defteri/domain/labels';
+import { completeCare, ValidationError } from '@bakim-defteri/domain/ops';
+import type { CareRecord } from '@bakim-defteri/domain/types';
+import { AnimalPortrait } from './AnimalArt';
 
 /** Planlı bir işlemi tek dokunuşla tamamlar; ad bilinmiyorsa önce sorar. */
 function CompleteControl({ rec, name }: { rec: CareRecord; name: string }) {
-  const { apply } = useData()
-  const [asking, setAsking] = useState(false)
-  const [by, setBy] = useState('')
-  const [err, setErr] = useState('')
+  const { apply } = useData();
+  const [asking, setAsking] = useState(false);
+  const [by, setBy] = useState('');
+  const [err, setErr] = useState('');
 
   function complete(enteredBy: string) {
     try {
-      apply((d) => completeCare(d, rec.id, enteredBy), `${name}: “${rec.title}” tamamlandı.`, { undoable: true })
-      rememberedName.set(enteredBy)
-      setAsking(false)
+      apply((d) => completeCare(d, rec.id, enteredBy), `${name}: “${rec.title}” tamamlandı.`, {
+        undoable: true,
+      });
+      rememberedName.set(enteredBy);
+      setAsking(false);
     } catch (e) {
-      if (e instanceof ValidationError) setErr(e.fields.enteredBy ?? e.message)
-      else throw e
+      if (e instanceof ValidationError) setErr(e.fields.enteredBy ?? e.message);
+      else throw e;
     }
   }
 
@@ -32,8 +34,8 @@ function CompleteControl({ rec, name }: { rec: CareRecord; name: string }) {
       <form
         className="inline-ask"
         onSubmit={(e) => {
-          e.preventDefault()
-          complete(by)
+          e.preventDefault();
+          complete(by);
         }}
       >
         <label className="sr-only" htmlFor={`by-${rec.id}`}>
@@ -56,30 +58,30 @@ function CompleteControl({ rec, name }: { rec: CareRecord; name: string }) {
         </button>
         {err && <p className="field-error">{err}</p>}
       </form>
-    )
+    );
   }
 
   return (
     <button
       className="btn btn-secondary btn-sm"
       onClick={() => {
-        const remembered = rememberedName.get()
-        if (remembered) complete(remembered)
-        else setAsking(true)
+        const remembered = rememberedName.get();
+        if (remembered) complete(remembered);
+        else setAsking(true);
       }}
     >
       <Check size={16} aria-hidden />
       Tamamlandı
     </button>
-  )
+  );
 }
 
 export function CareRow({ rec, showAnimal = true }: { rec: CareRecord; showAnimal?: boolean }) {
-  const { data } = useData()
-  const animal = data.animals.find((a) => a.id === rec.animalId)
-  const planned = rec.status === 'planlandi'
-  const overdue = planned && rec.date < today()
-  const name = animal?.name ?? 'Bilinmeyen kayıt'
+  const { data } = useData();
+  const animal = data.animals.find((a) => a.id === rec.animalId);
+  const planned = rec.status === 'planlandi';
+  const overdue = planned && rec.date < today();
+  const name = animal?.name ?? 'Bilinmeyen kayıt';
   return (
     <li className={`care-row ${overdue ? 'is-overdue' : ''}`}>
       {showAnimal && animal && (
@@ -102,7 +104,9 @@ export function CareRow({ rec, showAnimal = true }: { rec: CareRecord; showAnima
         <p className="care-meta">
           <span>{CARE_TYPE[rec.type]}</span>
           <span className={overdue ? 'text-clay' : ''}>
-            {planned ? `${relativeDay(rec.date)} (${formatShort(rec.date)})` : formatShort(rec.completedAt ?? rec.date)}
+            {planned
+              ? `${relativeDay(rec.date)} (${formatShort(rec.date)})`
+              : formatShort(rec.completedAt ?? rec.date)}
           </span>
           {!planned && <span>{rec.completedBy ?? rec.enteredBy}</span>}
         </p>
@@ -114,5 +118,5 @@ export function CareRow({ rec, showAnimal = true }: { rec: CareRecord; showAnima
         </div>
       )}
     </li>
-  )
+  );
 }
