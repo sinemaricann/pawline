@@ -27,3 +27,8 @@ dist-ssr
 playwright-report
 test-results
 coverage
+
+# Firebase emulators
+.firebase
+*-debug.log
+firebase-export-*

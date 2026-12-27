@@ -2,20 +2,22 @@
 // log entries to write with them. A returned empty `events` means nothing changed.
 
 import { createEvent, type Context } from './context';
-import { ageInMonths, isValidIsoDate } from './dates';
+import { ageInMonths } from './dates';
 import { DomainError, type FieldErrors } from './errors';
 import {
   adoptionChangeSchema,
+  adoptionRevertSchema,
   animalDetailsSchema,
   closeAnimalSchema,
   newAnimalSchema,
   parseInput,
   type AdoptionChangeInput,
+  type AdoptionRevertInput,
   type AnimalDetailsInput,
   type CloseAnimalInput,
   type NewAnimalInput,
 } from './schemas';
-import type { AdoptionStatus, Animal, AnimalField, HistoryEvent } from './types';
+import type { AdoptionStatus, Animal, AnimalField, HistoryEvent, IsoDate } from './types';
 
 const CODE_PREFIX = 'BD';
 const MAX_AGE_MONTHS = 30 * 12 + 11;
@@ -25,19 +27,23 @@ export interface AnimalResult {
   events: HistoryEvent[];
 }
 
-function detailErrors(ctx: Context, input: AnimalDetailsInput): FieldErrors {
-  const errors: FieldErrors = {};
-  if (isValidIsoDate(input.intakeDate) && input.intakeDate > ctx.today) {
-    errors.intakeDate = { code: 'future-date' };
-  }
-  const age = ageInMonths(input.estimatedBirth, ctx.today);
-  if (age < 0 || age > MAX_AGE_MONTHS) errors.estimatedBirth = { code: 'invalid-age' };
-  return errors;
-}
+const detailRules =
+  (ctx: Context) =>
+  (valid: { intakeDate?: IsoDate; estimatedBirth?: string }): FieldErrors => {
+    const errors: FieldErrors = {};
+    if (valid.intakeDate && valid.intakeDate > ctx.today) {
+      errors.intakeDate = { code: 'future-date' };
+    }
+    if (valid.estimatedBirth) {
+      const age = ageInMonths(valid.estimatedBirth, ctx.today);
+      if (age < 0 || age > MAX_AGE_MONTHS) errors.estimatedBirth = { code: 'invalid-age' };
+    }
+    return errors;
+  };
 
 /** `sequence` is the next free number for the intake year, starting at 1. */
 export function createAnimal(ctx: Context, input: NewAnimalInput, sequence: number): AnimalResult {
-  const details = parseInput(newAnimalSchema, input, detailErrors(ctx, input));
+  const details = parseInput(newAnimalSchema, input, detailRules(ctx));
   const year = details.intakeDate.slice(0, 4);
   const animal: Animal = {
     ...details,
@@ -75,7 +81,7 @@ export function updateAnimal(
   input: AnimalDetailsInput,
   expectedVersion: number,
 ): AnimalResult {
-  const details = parseInput(animalDetailsSchema, input, detailErrors(ctx, input));
+  const details = parseInput(animalDetailsSchema, input, detailRules(ctx));
   if (animal.version !== expectedVersion) throw new DomainError('stale');
   const next: Animal = {
     ...animal,
@@ -137,8 +143,9 @@ export function setAdoptionStatus(
 export function revertAdoptionStatus(
   ctx: Context,
   animal: Animal,
-  change: { previous: AdoptionStatus; current: AdoptionStatus },
+  input: AdoptionRevertInput,
 ): AnimalResult {
+  const change = parseInput(adoptionRevertSchema, input);
   if (animal.closed || animal.adoptionStatus !== change.current) {
     throw new DomainError('cannot-undo');
   }
@@ -147,9 +154,9 @@ export function revertAdoptionStatus(
 
 /** Records are never deleted, only closed. */
 export function closeAnimal(ctx: Context, animal: Animal, input: CloseAnimalInput): AnimalResult {
-  const errors: FieldErrors =
-    isValidIsoDate(input.date) && input.date > ctx.today ? { date: { code: 'future-date' } } : {};
-  const closed = parseInput(closeAnimalSchema, input, errors);
+  const closed = parseInput(closeAnimalSchema, input, ({ date }): FieldErrors =>
+    date && date > ctx.today ? { date: { code: 'future-date' } } : {},
+  );
   if (animal.closed) throw new DomainError('record-closed');
   const { reason, note } = closed;
   return {

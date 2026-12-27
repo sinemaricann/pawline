@@ -1,0 +1,22 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /orgs/{orgId}/photos/{photo} {
+      function isMember() {
+        return request.auth != null && firestore.exists(
+          /databases/(default)/documents/orgs/$(orgId)/members/$(request.auth.uid)
+        );
+      }
+
+      allow get: if isMember();
+      // Photos are added under a new name, never replaced or deleted from the browser.
+      // Storage also calls overwriting a file "create", hence the check for an existing one.
+      allow create: if isMember()
+        && resource == null
+        && photo.matches('[A-Za-z0-9_-]+[.]jpg')
+        && request.resource.contentType == 'image/jpeg'
+        && request.resource.size < 1024 * 1024;
+    }
+  }
+}

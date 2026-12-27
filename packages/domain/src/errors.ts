@@ -15,6 +15,7 @@ export const FIELD_ERROR_CODES = [
   'insufficient-stock',
   'duplicate-name',
   'unit-locked',
+  'invalid-email',
 ] as const;
 export type FieldErrorCode = (typeof FIELD_ERROR_CODES)[number];
 
@@ -43,7 +44,11 @@ export type DomainErrorCode =
   /** Someone else edited the record after this user opened it. */
   | 'stale'
   /** The record is no longer in the state this action would undo. */
-  | 'cannot-undo';
+  | 'cannot-undo'
+  /** There is no invitation for this email address, or it has expired. */
+  | 'no-invite'
+  /** A shelter must keep at least one administrator. */
+  | 'last-admin';
 
 /** The input is fine, but the record's current state does not allow the action. */
 export class DomainError extends Error {

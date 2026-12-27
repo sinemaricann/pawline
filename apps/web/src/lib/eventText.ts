@@ -7,6 +7,7 @@ import {
   CLOSE_REASON,
   HEALTH,
   MOVEMENT,
+  ROLE,
   STOCK_UNIT,
 } from './labels';
 
@@ -39,6 +40,12 @@ export function eventText(e: HistoryEvent): string {
       return `${CARE_TYPE[e.careType]} tamamlandı: ${e.title}.`;
     case 'care-reopened':
       return `${CARE_TYPE[e.careType]} yeniden planlandı: ${e.title}.`;
+    case 'member-joined':
+      return `${e.memberName} ekibe katıldı (${ROLE[e.role]}).`;
+    case 'member-role-changed':
+      return `${e.memberName} için yeni yetki: ${ROLE[e.role]}.`;
+    case 'member-removed':
+      return `${e.memberName} ekipten çıkarıldı.`;
     case 'stock-item-created':
       return `Stok ürünü eklendi: ${e.itemName}.`;
     case 'stock-item-updated':

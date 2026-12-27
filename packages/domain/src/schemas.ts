@@ -6,10 +6,11 @@ import { isValidIsoDate } from './dates';
 import {
   FIELD_ERROR_CODES,
   ValidationError,
+  type FieldError,
   type FieldErrorCode,
   type FieldErrors,
 } from './errors';
-import { cleanText, roundQuantity } from './text';
+import { cleanText, emailKey, roundQuantity } from './text';
 import {
   ADOPTION_VALUES,
   CARE_STATUS_VALUES,
@@ -19,6 +20,7 @@ import {
   HEALTH_VALUES,
   MARKING_VALUES,
   MOVEMENT_VALUES,
+  ROLE_VALUES,
   SEX_VALUES,
   SPECIES_VALUES,
   STOCK_CATEGORY_VALUES,
@@ -86,6 +88,12 @@ export const adoptionChangeSchema = z.object({
 });
 export type AdoptionChangeInput = z.input<typeof adoptionChangeSchema>;
 
+export const adoptionRevertSchema = z.object({
+  previous: z.enum(ADOPTION_VALUES),
+  current: z.enum(ADOPTION_VALUES),
+});
+export type AdoptionRevertInput = z.input<typeof adoptionRevertSchema>;
+
 export const closeAnimalSchema = z.object({
   reason: z.enum(CLOSE_REASON_VALUES),
   date: isoDate,
@@ -126,31 +134,48 @@ export const movementSchema = z.object({
 });
 export type MovementInput = z.input<typeof movementSchema>;
 
+export const inviteSchema = z.object({
+  email: z
+    .string()
+    .transform(emailKey)
+    .pipe(z.email(code('invalid-email')).max(254)),
+  role: z.enum(ROLE_VALUES),
+});
+export type InviteInput = z.input<typeof inviteSchema>;
+
+export const roleSchema = z.object({ role: z.enum(ROLE_VALUES) });
+export type RoleInput = z.input<typeof roleSchema>;
+
 const isFieldErrorCode = (value: string): value is FieldErrorCode =>
   (FIELD_ERROR_CODES as readonly string[]).includes(value);
 
 /**
- * Parses `input`, or throws one ValidationError listing every problem.
- * `ruleErrors` are problems the caller already found; schema problems win.
+ * Parses `input`, or throws one ValidationError listing every problem. Input may
+ * come straight from the network, so `rules` sees only the fields that are valid.
  */
-export function parseInput<S extends z.ZodType>(
-  schema: S,
-  input: z.input<S>,
-  ruleErrors: FieldErrors = {},
-): z.output<S> {
-  const result = schema.safeParse(input);
-  const fields: FieldErrors = {};
-  for (const issue of result.error?.issues ?? []) {
-    const field = String(issue.path[0] ?? 'form');
-    if (fields[field]) continue;
-    fields[field] = {
-      code: isFieldErrorCode(issue.message) ? issue.message : 'invalid-value',
-      ...(issue.message === 'too-long' && issue.code === 'too_big'
-        ? { limit: Number(issue.maximum) }
-        : {}),
-    };
+export function parseInput<T extends z.ZodRawShape>(
+  schema: z.ZodObject<T>,
+  input: unknown,
+  rules: (valid: Partial<z.output<z.ZodObject<T>>>) => FieldErrors = () => ({}),
+): z.output<z.ZodObject<T>> {
+  const errors: FieldErrors = {};
+  const source = z.record(z.string(), z.unknown()).safeParse(input).data ?? {};
+  const valid: Record<string, unknown> = {};
+  for (const [field, fieldSchema] of Object.entries(schema.shape)) {
+    const result = z.safeParse(fieldSchema, source[field]);
+    if (!result.success) errors[field] = fieldError(result.error.issues[0]);
+    else if (result.data !== undefined) valid[field] = result.data;
   }
-  const all = { ...ruleErrors, ...fields };
-  if (!result.success || Object.keys(all).length > 0) throw new ValidationError(all);
-  return result.data;
+  // Each field was parsed with its own schema, so the types hold.
+  const all = { ...rules(valid as Partial<z.output<z.ZodObject<T>>>), ...errors };
+  if (Object.keys(all).length > 0) throw new ValidationError(all);
+  return valid as z.output<z.ZodObject<T>>;
+}
+
+function fieldError(issue: z.core.$ZodIssue): FieldError {
+  if (issue.path.length > 0 || !isFieldErrorCode(issue.message)) return { code: 'invalid-value' };
+  if (issue.message === 'too-long' && issue.code === 'too_big') {
+    return { code: 'too-long', limit: Number(issue.maximum) };
+  }
+  return { code: issue.message };
 }

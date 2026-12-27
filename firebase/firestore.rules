@@ -1,0 +1,51 @@
+rules_version = '2';
+
+// The browser may only read, and only its own shelter. All writes go through
+// Cloud Functions, which are not subject to these rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function memberPath(orgId) {
+      return /databases/$(database)/documents/orgs/$(orgId)/members/$(request.auth.uid);
+    }
+
+    function isMember(orgId) {
+      return request.auth != null && exists(memberPath(orgId));
+    }
+
+    function isAdmin(orgId) {
+      return isMember(orgId) && get(memberPath(orgId)).data.role == 'admin';
+    }
+
+    match /orgs/{orgId} {
+      allow get: if isMember(orgId);
+
+      match /members/{uid} {
+        allow read: if isMember(orgId);
+      }
+      match /invites/{inviteId} {
+        allow read: if isAdmin(orgId);
+      }
+      match /animals/{id} {
+        allow read: if isMember(orgId);
+      }
+      match /care/{id} {
+        allow read: if isMember(orgId);
+      }
+      match /stockItems/{id} {
+        allow read: if isMember(orgId);
+      }
+      match /movements/{id} {
+        allow read: if isMember(orgId);
+      }
+      match /events/{id} {
+        allow read: if isMember(orgId);
+      }
+      // `counters` and `commands` are for the functions only.
+    }
+
+    // Lets people find the shelters they belong to after signing in.
+    match /{path=**}/members/{uid} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+  }
+}

@@ -8,6 +8,7 @@ import type {
   HealthStatus,
   Marking,
   MovementType,
+  Role,
   Sex,
   Species,
   StockCategory,
@@ -74,6 +75,8 @@ export const STOCK_UNIT: Record<StockUnit, string> = {
   liter: 'litre',
 };
 export const MOVEMENT: Record<MovementType, string> = { in: 'Giriş', out: 'Çıkış' };
+
+export const ROLE: Record<Role, string> = { admin: 'yönetici', member: 'üye' };
 
 /** Used inside a sentence in the activity log. */
 export const ANIMAL_FIELD: Record<AnimalField, string> = {

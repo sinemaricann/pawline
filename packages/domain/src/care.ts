@@ -1,5 +1,5 @@
 import { createEvent, type Context } from './context';
-import { addDays, isValidIsoDate } from './dates';
+import { addDays } from './dates';
 import { DomainError, type FieldErrors } from './errors';
 import { careSchema, parseInput, type CareInput } from './schemas';
 import type { Animal, CareRecord, HistoryEvent } from './types';
@@ -21,18 +21,13 @@ function careEvent(
 }
 
 export function addCare(ctx: Context, animal: Animal, input: CareInput): CareResult {
-  const errors: FieldErrors = {};
-  if (isValidIsoDate(input.date)) {
-    if (input.status === 'completed' && input.date > ctx.today) {
-      errors.date = { code: 'future-date' };
-    } else if (
-      input.status === 'planned' &&
-      input.date < addDays(ctx.today, -MAX_PLANNED_AGE_DAYS)
-    ) {
-      errors.date = { code: 'too-old-date' };
-    }
-  }
-  const details = parseInput(careSchema, input, errors);
+  const oldest = addDays(ctx.today, -MAX_PLANNED_AGE_DAYS);
+  const details = parseInput(careSchema, input, ({ date, status }): FieldErrors => {
+    if (!date) return {};
+    if (status === 'completed' && date > ctx.today) return { date: { code: 'future-date' } };
+    if (status === 'planned' && date < oldest) return { date: { code: 'too-old-date' } };
+    return {};
+  });
   if (animal.closed) throw new DomainError('record-closed');
 
   const care: CareRecord = {
