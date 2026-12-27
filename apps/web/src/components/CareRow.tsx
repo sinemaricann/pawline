@@ -2,14 +2,16 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { useData } from '../data/DataContext';
+import { errorText } from '../lib/errorText';
 import { rememberedName } from '../data/storage';
-import { formatShort, relativeDay, today } from '@bakim-defteri/domain/dates';
-import { CARE_TYPE } from '@bakim-defteri/domain/labels';
-import { completeCare, ValidationError } from '@bakim-defteri/domain/ops';
+import { formatShort, relativeDay } from '../lib/format';
+import { today } from '../lib/clock';
+import { completeCare, reopenCare } from '../data/commands';
+import { CARE_TYPE } from '../lib/labels';
 import type { CareRecord } from '@bakim-defteri/domain/types';
 import { AnimalPortrait } from './AnimalArt';
 
-/** Planlı bir işlemi tek dokunuşla tamamlar; ad bilinmiyorsa önce sorar. */
+/** Completes planned care in one tap; asks for a name first if none is remembered. */
 function CompleteControl({ rec, name }: { rec: CareRecord; name: string }) {
   const { apply } = useData();
   const [asking, setAsking] = useState(false);
@@ -19,13 +21,14 @@ function CompleteControl({ rec, name }: { rec: CareRecord; name: string }) {
   function complete(enteredBy: string) {
     try {
       apply((d) => completeCare(d, rec.id, enteredBy), `${name}: “${rec.title}” tamamlandı.`, {
-        undoable: true,
+        undo: (d) => reopenCare(d, rec.id, enteredBy),
       });
       rememberedName.set(enteredBy);
       setAsking(false);
     } catch (e) {
-      if (e instanceof ValidationError) setErr(e.fields.enteredBy ?? e.message);
-      else throw e;
+      const text = errorText(e);
+      if (!text) throw e;
+      setErr(text.fields.enteredBy ?? text.message);
     }
   }
 
@@ -79,7 +82,7 @@ function CompleteControl({ rec, name }: { rec: CareRecord; name: string }) {
 export function CareRow({ rec, showAnimal = true }: { rec: CareRecord; showAnimal?: boolean }) {
   const { data } = useData();
   const animal = data.animals.find((a) => a.id === rec.animalId);
-  const planned = rec.status === 'planlandi';
+  const planned = rec.status === 'planned';
   const overdue = planned && rec.date < today();
   const name = animal?.name ?? 'Bilinmeyen kayıt';
   return (
@@ -108,7 +111,7 @@ export function CareRow({ rec, showAnimal = true }: { rec: CareRecord; showAnima
               ? `${relativeDay(rec.date)} (${formatShort(rec.date)})`
               : formatShort(rec.completedAt ?? rec.date)}
           </span>
-          {!planned && <span>{rec.completedBy ?? rec.enteredBy}</span>}
+          {!planned && <span>{(rec.completedBy ?? rec.createdBy).name}</span>}
         </p>
         {rec.notes && !showAnimal && <p className="care-notes">{rec.notes}</p>}
       </div>

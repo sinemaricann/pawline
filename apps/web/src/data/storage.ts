@@ -1,8 +1,6 @@
-// Kalıcılık katmanı. Uygulamanın geri kalanı yalnızca StorageAdapter arayüzünü
-// bilir. Gerçek bir veritabanına geçerken (ör. Supabase/PostgreSQL) bu dosyaya
-// yeni bir adapter eklemek ve DataProvider'a onu vermek yeterli olur.
+// Keeps all data in this browser. Removed in phase 3, when Firestore takes over.
 
-import type { AppData } from '@bakim-defteri/domain/types';
+import type { AppData } from './appData';
 
 export interface StorageAdapter {
   load(): AppData | null;
@@ -28,12 +26,15 @@ function looksLikeAppData(x: unknown): x is AppData {
   if (!x || typeof x !== 'object') return false;
   const d = x as Record<string, unknown>;
   return (
-    d.version === 1 &&
+    d.version === 2 &&
     ['animals', 'care', 'stockItems', 'movements', 'events'].every((k) => Array.isArray(d[k]))
   );
 }
 
-export function localStorageAdapter(key = 'bakim-defteri:v1'): StorageAdapter {
+/** Data from version 1 used other values. It was only sample data, so it is not converted. */
+export const STORAGE_KEY = 'bakim-defteri:v2';
+
+export function localStorageAdapter(key = STORAGE_KEY): StorageAdapter {
   return {
     load() {
       const raw = localStorage.getItem(key);
@@ -62,7 +63,7 @@ export function localStorageAdapter(key = 'bakim-defteri:v1'): StorageAdapter {
   };
 }
 
-/** Bu cihazda son kullanılan "Kaydı giren" adı. Hesap sistemi değildir. */
+/** The name last typed as "Kaydı giren" on this device. Not an account. */
 const BY_KEY = 'bakim-defteri:kaydi-giren';
 export const rememberedName = {
   get: () => localStorage.getItem(BY_KEY) ?? '',

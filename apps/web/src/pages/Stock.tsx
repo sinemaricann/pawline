@@ -9,17 +9,18 @@ import {
   Plus,
 } from 'lucide-react';
 import { useData } from '../data/DataContext';
-import { formatShort, today } from '@bakim-defteri/domain/dates';
-import { MOVEMENT, STOCK_CATEGORY, STOCK_UNIT, options } from '@bakim-defteri/domain/labels';
-import {
-  addMovement,
-  addStockItem,
-  formatQty,
-  stockQuantity,
-  updateStockItem,
-  type StockItemInput,
-} from '@bakim-defteri/domain/ops';
-import type { MovementType, StockCategory, StockItem } from '@bakim-defteri/domain/types';
+import type { StockItemInput } from '@bakim-defteri/domain/schemas';
+import { isCritical } from '@bakim-defteri/domain/selectors';
+import { formatShort, formatQty } from '../lib/format';
+import { today } from '../lib/clock';
+import { addMovement, createStockItem, reverseMovement, updateStockItem } from '../data/commands';
+import { MOVEMENT, STOCK_CATEGORY, STOCK_UNIT, options } from '../lib/labels';
+import type {
+  MovementType,
+  StockCategory,
+  StockItem,
+  StockMovement,
+} from '@bakim-defteri/domain/types';
 import {
   Empty,
   EnteredByField,
@@ -35,8 +36,9 @@ import {
 import { exportMovements, exportStock } from '../lib/exports';
 import { NotFound } from './NotFound';
 
-function Level({ qty, item }: { qty: number; item: StockItem }) {
-  const critical = qty <= item.minLevel;
+function Level({ item }: { item: StockItem }) {
+  const critical = isCritical(item);
+  const qty = item.quantity;
   const ratio = item.minLevel > 0 ? Math.min(1, qty / (item.minLevel * 3)) : 1;
   return (
     <span className={`level ${critical ? 'is-critical' : ''}`} aria-hidden>
@@ -45,16 +47,19 @@ function Level({ qty, item }: { qty: number; item: StockItem }) {
   );
 }
 
+function movementNote(m: StockMovement): string {
+  if (m.isOpening) return 'Başlangıç stoku';
+  if (m.reversalOf) return 'Geri alma';
+  return m.note || '—';
+}
+
 export function StockList() {
   const { data } = useData();
   const [cat, setCat] = useState<StockCategory | ''>('');
   const rows = data.stockItems
     .filter((i) => !cat || i.category === cat)
-    .map((item) => ({ item, qty: stockQuantity(data, item.id) }))
     .sort(
-      (a, b) =>
-        Number(b.qty <= b.item.minLevel) - Number(a.qty <= a.item.minLevel) ||
-        a.item.name.localeCompare(b.item.name, 'tr'),
+      (a, b) => Number(isCritical(b)) - Number(isCritical(a)) || a.name.localeCompare(b.name, 'tr'),
     );
 
   return (
@@ -104,8 +109,8 @@ export function StockList() {
         </Empty>
       ) : (
         <ul className="stock-list">
-          {rows.map(({ item, qty }) => {
-            const critical = qty <= item.minLevel;
+          {rows.map((item) => {
+            const critical = isCritical(item);
             return (
               <li key={item.id}>
                 <Link to={`/stok/${item.id}`} className="stock-row">
@@ -115,14 +120,14 @@ export function StockList() {
                   </div>
                   <div className="stock-qty num">
                     <span className={critical ? 'text-clay strong' : 'strong'}>
-                      {formatQty(qty)} {STOCK_UNIT[item.unit]}
+                      {formatQty(item.quantity)} {STOCK_UNIT[item.unit]}
                     </span>
                     <span className="muted small">
                       en az {formatQty(item.minLevel)}
                       {critical && <span className="text-clay"> · kritik</span>}
                     </span>
                   </div>
-                  <Level qty={qty} item={item} />
+                  <Level item={item} />
                 </Link>
               </li>
             );
@@ -163,25 +168,29 @@ function MovementForm({
   const [params] = useSearchParams();
   const items = [...data.stockItems].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
   const [itemId, setItemId] = useState(fixedItemId ?? params.get('urun') ?? '');
-  const [type, setType] = useState<MovementType>('giris');
+  const [type, setType] = useState<MovementType>('in');
   const [qty, setQty] = useState('');
   const [date, setDate] = useState(today());
   const [note, setNote] = useState('');
   const { by, setBy, remember } = useEnteredBy();
   const { errors, formError, run } = useFormErrors();
   const item = data.stockItems.find((i) => i.id === itemId);
-  const current = item ? stockQuantity(data, item.id) : 0;
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const n = Number(qty.replace(',', '.'));
+    const quantity = qty.trim() === '' ? NaN : Number(qty.replace(',', '.'));
+    let movementId = '';
     run(() => {
       const ok = apply(
-        (d) => addMovement(d, itemId, type, qty.trim() === '' ? NaN : n, date, note, by),
+        (d) => {
+          const created = addMovement(d, itemId, { type, quantity, date, note }, by);
+          movementId = created.id;
+          return created.data;
+        },
         item
-          ? `${MOVEMENT[type]} kaydedildi: ${formatQty(n)} ${STOCK_UNIT[item.unit]} ${item.name}.`
+          ? `${MOVEMENT[type]} kaydedildi: ${formatQty(quantity)} ${STOCK_UNIT[item.unit]} ${item.name}.`
           : undefined,
-        { undoable: true },
+        { undo: (d) => reverseMovement(d, movementId, by) },
       );
       if (ok) {
         remember();
@@ -200,9 +209,9 @@ function MovementForm({
         <button
           type="button"
           role="radio"
-          aria-checked={type === 'giris'}
-          className={type === 'giris' ? 'is-on' : ''}
-          onClick={() => setType('giris')}
+          aria-checked={type === 'in'}
+          className={type === 'in' ? 'is-on' : ''}
+          onClick={() => setType('in')}
         >
           <ArrowDownToLine size={16} aria-hidden />
           Giriş
@@ -210,9 +219,9 @@ function MovementForm({
         <button
           type="button"
           role="radio"
-          aria-checked={type === 'cikis'}
-          className={type === 'cikis' ? 'is-on' : ''}
-          onClick={() => setType('cikis')}
+          aria-checked={type === 'out'}
+          className={type === 'out' ? 'is-on' : ''}
+          onClick={() => setType('out')}
         >
           <ArrowUpFromLine size={16} aria-hidden />
           Çıkış
@@ -245,7 +254,7 @@ function MovementForm({
           value={qty}
           onChange={(e) => setQty(e.target.value)}
           error={errors.quantity}
-          hint={item ? `Mevcut: ${formatQty(current)} ${STOCK_UNIT[item.unit]}` : undefined}
+          hint={item ? `Mevcut: ${formatQty(item.quantity)} ${STOCK_UNIT[item.unit]}` : undefined}
         />
         <TextField
           label="Tarih"
@@ -260,7 +269,7 @@ function MovementForm({
         label="Açıklama (isteğe bağlı)"
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        placeholder={type === 'giris' ? 'ör. Bağış teslimatı' : 'ör. Haftalık kullanım'}
+        placeholder={type === 'in' ? 'ör. Bağış teslimatı' : 'ör. Haftalık kullanım'}
         maxLength={120}
       />
       <EnteredByField value={by} onChange={setBy} error={errors.enteredBy} />
@@ -303,8 +312,7 @@ export function StockItemPage() {
   const { data } = useData();
   const item = data.stockItems.find((i) => i.id === id);
   if (!item) return <NotFound what="Ürün" />;
-  const qty = stockQuantity(data, item.id);
-  const critical = qty <= item.minLevel;
+  const critical = isCritical(item);
   const moves = data.movements
     .filter((m) => m.itemId === item.id)
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
@@ -330,13 +338,13 @@ export function StockItemPage() {
           <div className={`qty-box ${critical ? 'is-critical' : ''}`}>
             <p className="qty-label">Mevcut miktar</p>
             <p className="qty-value num">
-              {formatQty(qty)} <span>{STOCK_UNIT[item.unit]}</span>
+              {formatQty(item.quantity)} <span>{STOCK_UNIT[item.unit]}</span>
             </p>
             <p className="muted small">
               Minimum seviye {formatQty(item.minLevel)} {STOCK_UNIT[item.unit]}
               {critical && <strong className="text-clay"> · minimum seviyede ya da altında</strong>}
             </p>
-            <Level qty={qty} item={item} />
+            <Level item={item} />
           </div>
           <Section title="Hareket ekle" id="s-hareket">
             <MovementForm fixedItemId={item.id} />
@@ -375,14 +383,14 @@ export function StockItemPage() {
                       <td className="nowrap">{formatShort(m.date)}</td>
                       <td>{MOVEMENT[m.type]}</td>
                       <td
-                        className={`r num nowrap ${m.type === 'cikis' ? 'text-clay' : 'text-green'}`}
+                        className={`r num nowrap ${m.type === 'out' ? 'text-clay' : 'text-green'}`}
                       >
-                        {m.type === 'giris' ? '+' : '−'}
+                        {m.type === 'in' ? '+' : '−'}
                         {formatQty(m.quantity)} {STOCK_UNIT[item.unit]}
                       </td>
                       <td>
-                        {m.note || '—'}
-                        <span className="cell-note">{m.enteredBy}</span>
+                        {movementNote(m)}
+                        <span className="cell-note">{m.createdBy.name}</span>
                       </td>
                     </tr>
                   ))}
@@ -406,18 +414,20 @@ export function StockItemFormPage() {
 }
 
 function StockItemForm({ item }: { item?: StockItem }) {
-  const { data, apply } = useData();
+  const { apply } = useData();
   const navigate = useNavigate();
+  // The version the user started from. If a colleague saves first, ours is refused.
+  const [opened] = useState(item);
   const [form, setForm] = useState<StockItemInput>(
     item
       ? { name: item.name, category: item.category, unit: item.unit, minLevel: item.minLevel }
-      : { name: '', category: 'mama', unit: 'kg', minLevel: 0 },
+      : { name: '', category: 'food', unit: 'kg', minLevel: 0 },
   );
   const [minText, setMinText] = useState(item ? String(item.minLevel).replace('.', ',') : '');
   const [initial, setInitial] = useState('');
   const { by, setBy, remember } = useEnteredBy();
   const { errors, formError, run } = useFormErrors();
-  const hasMoves = item ? data.movements.some((m) => m.itemId === item.id) : false;
+  const hasMoves = item?.hasMovements ?? false;
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -425,21 +435,24 @@ function StockItemForm({ item }: { item?: StockItem }) {
       ...form,
       minLevel: minText.trim() === '' ? NaN : Number(minText.replace(',', '.')),
     };
-    const init = initial.trim() === '' ? 0 : Number(initial.replace(',', '.'));
+    const initialQuantity = initial.trim() === '' ? 0 : Number(initial.replace(',', '.'));
     run(() => {
-      if (item) {
-        const ok = apply((d) => updateStockItem(d, item.id, input, by), 'Ürün güncellendi.');
+      if (opened) {
+        const ok = apply(
+          (d) => updateStockItem(d, opened.id, input, opened.version, by),
+          'Ürün güncellendi.',
+        );
         if (ok) {
           remember();
-          navigate(`/stok/${item.id}`);
+          navigate(`/stok/${opened.id}`);
         }
         return ok;
       }
       let newId = '';
       const ok = apply((d) => {
-        const r = addStockItem(d, input, init, by);
-        newId = r.id;
-        return r.data;
+        const created = createStockItem(d, { ...input, initialQuantity }, by);
+        newId = created.id;
+        return created.data;
       }, 'Ürün eklendi.');
       if (ok) {
         remember();
@@ -492,7 +505,7 @@ function StockItemForm({ item }: { item?: StockItem }) {
                 inputMode="decimal"
                 value={initial}
                 onChange={(e) => setInitial(e.target.value)}
-                error={errors.initialQty}
+                error={errors.initialQuantity}
                 hint="Giriş hareketi olarak kaydedilir."
               />
             )}

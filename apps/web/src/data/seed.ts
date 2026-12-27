@@ -1,20 +1,23 @@
-// Tamamen kurgusal örnek veriler. Tüm tarihler oluşturulduğu güne göre hesaplanır,
-// böylece demo hangi gün açılırsa açılsın "Bugün" ekranı anlamlı görünür.
+// Fictional sample records for trying the app.
 
-import { addDays, birthFromAge, parseISODate, today } from '@bakim-defteri/domain/dates';
-import { ADOPTION, CARE_TYPE, MOVEMENT, STOCK_UNIT } from '@bakim-defteri/domain/labels';
-import { formatQty } from '@bakim-defteri/domain/ops';
+import { addDays, birthFromAge } from '@bakim-defteri/domain/dates';
+import { nameKey } from '@bakim-defteri/domain/text';
 import type {
+  Actor,
   AdoptionStatus,
   Animal,
   AnimalArt,
-  AppData,
   CareRecord,
   CareType,
+  EventData,
   HistoryEvent,
+  IsoDate,
   StockItem,
   StockMovement,
+  Timestamp,
 } from '@bakim-defteri/domain/types';
+import { today } from '../lib/clock';
+import type { AppData } from './appData';
 
 export const COATS = {
   kum: { coat: '#D6B588', accent: '#A47C48', muzzle: '#F2E6CF', label: 'Kum' },
@@ -51,10 +54,18 @@ export function coatKeyOf(art: AnimalArt): CoatKey {
 
 const uid = () => crypto.randomUUID();
 
-function stamp(date: string, hour: number, minute = 0): string {
-  const d = parseISODate(date);
-  d.setHours(hour, minute, 0, 0);
-  return d.toISOString();
+const actor = (name: string): Actor => ({ id: `sample-${name}`, name });
+
+/** A moment on the given day. Istanbul has been at UTC+3 all year since 2016. */
+function stamp(day: IsoDate, hour: number, minute = 0): Timestamp {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return new Date(`${day}T${pad(hour)}:${pad(minute)}:00+03:00`).toISOString();
+}
+
+function lookUp<T>(map: Map<string, T>, key: string): T {
+  const value = map.get(key);
+  if (value === undefined) throw new Error(`Sample data refers to an unknown key: ${key}`);
+  return value;
 }
 
 interface SeedAnimal {
@@ -78,200 +89,200 @@ const ANIMALS: SeedAnimal[] = [
   {
     key: 'findik',
     name: 'Fındık',
-    species: 'kopek',
-    sex: 'disi',
+    species: 'dog',
+    sex: 'female',
     age: [3, 2],
     intake: -420,
     location: 'A bölümü',
     chip: true,
-    sterilized: 'evet',
-    health: 'saglikli',
-    adoption: 'hazir',
+    sterilized: 'yes',
+    health: 'healthy',
+    adoption: 'ready',
     notes:
       'İnsanlara çok alışkın, tasmayla yürümeyi biliyor. Diğer dişi köpeklerle aynı alanda sorun çıkarmıyor.',
-    art: makeArt('karamel', 'yatik', 'yok', 0),
+    art: makeArt('karamel', 'floppy', 'none', 0),
     by: 'Elif',
   },
   {
     key: 'zeytin',
     name: 'Zeytin',
-    species: 'kopek',
-    sex: 'erkek',
+    species: 'dog',
+    sex: 'male',
     age: [5, 0],
     intake: -95,
     location: 'B bölümü',
     chip: true,
-    sterilized: 'evet',
-    health: 'gozlemde',
-    adoption: 'hazir-degil',
+    sterilized: 'yes',
+    health: 'observation',
+    adoption: 'not-ready',
     notes:
       'Sırtında tüy dökülmesi var; veteriner kontrolüne kadar ayrı yatakta kalıyor. Yemekte çekingen, ayrı kapta besleniyor.',
-    art: makeArt('komur', 'dik', 'yok', 1),
+    art: makeArt('komur', 'upright', 'none', 1),
     by: 'Mert',
   },
   {
     key: 'pamuk',
     name: 'Pamuk',
-    species: 'kopek',
-    sex: 'disi',
+    species: 'dog',
+    sex: 'female',
     age: [0, 8],
     intake: -60,
     location: 'Yavru alanı',
     chip: true,
-    sterilized: 'evet',
-    health: 'saglikli',
-    adoption: 'degerlendirme',
+    sterilized: 'yes',
+    health: 'healthy',
+    adoption: 'in-review',
     notes: 'Oyuncu ve meraklı. Çocuklarla tanışma ziyaretinde sakin kaldı.',
-    art: makeArt('krem', 'yari', 'yok', 2),
+    art: makeArt('krem', 'semi', 'none', 2),
     by: 'Selin',
   },
   {
     key: 'duman',
     name: 'Duman',
-    species: 'kopek',
-    sex: 'erkek',
+    species: 'dog',
+    sex: 'male',
     age: [6, 6],
     intake: -800,
     location: 'C bölümü',
     chip: true,
-    sterilized: 'evet',
-    health: 'kronik',
-    adoption: 'hazir-degil',
+    sterilized: 'yes',
+    health: 'chronic',
+    adoption: 'not-ready',
     notes:
       'Arka bacaklarında eklem sorunu nedeniyle düzenli takipte. Yumuşak zeminde yatıyor, merdivenli alana alınmıyor.',
-    art: makeArt('gri', 'dik', 'yok', 3),
+    art: makeArt('gri', 'upright', 'none', 3),
     by: 'Elif',
   },
   {
     key: 'tarcin',
     name: 'Tarçın',
-    species: 'kopek',
-    sex: 'disi',
+    species: 'dog',
+    sex: 'female',
     age: [2, 0],
     intake: -21,
     location: 'Revir',
     chip: false,
-    sterilized: 'hayir',
-    health: 'tedavide',
-    adoption: 'hazir-degil',
+    sterilized: 'no',
+    health: 'treatment',
+    adoption: 'not-ready',
     notes:
       'Sol ön bacağında yara ile geldi. Veterinerin belirlediği pansuman programı uygulanıyor. Yara bölgesine dokunulunca huzursuzlanıyor.',
-    art: makeArt('kizil', 'yatik', 'yok', 1),
+    art: makeArt('kizil', 'floppy', 'none', 1),
     by: 'Deniz',
   },
   {
     key: 'badem',
     name: 'Badem',
-    species: 'kopek',
-    sex: 'erkek',
+    species: 'dog',
+    sex: 'male',
     age: [4, 3],
     intake: -300,
     location: 'A bölümü',
     chip: true,
-    sterilized: 'evet',
-    health: 'saglikli',
-    adoption: 'hazir',
+    sterilized: 'yes',
+    health: 'healthy',
+    adoption: 'ready',
     notes: 'Enerjik, uzun yürüyüşleri seviyor. Kedilerle aynı ortamda denenmedi.',
-    art: makeArt('kum', 'dik', 'yok', 2),
+    art: makeArt('kum', 'upright', 'none', 2),
     by: 'Mert',
   },
   {
     key: 'leblebi',
     name: 'Leblebi',
-    species: 'kopek',
-    sex: 'disi',
+    species: 'dog',
+    sex: 'female',
     age: [1, 4],
     intake: -200,
     location: '—',
     chip: true,
-    sterilized: 'evet',
-    health: 'saglikli',
-    adoption: 'sahiplendirildi',
+    sterilized: 'yes',
+    health: 'healthy',
+    adoption: 'adopted',
     notes: 'Sahiplendirildi. Sahiplendirme sonrası ilk ay telefonla iki kez haber alındı.',
-    art: makeArt('kum', 'yari', 'alin', 0),
+    art: makeArt('kum', 'semi', 'forehead', 0),
     by: 'Selin',
   },
   {
     key: 'karamel',
     name: 'Karamel',
-    species: 'kopek',
-    sex: 'erkek',
+    species: 'dog',
+    sex: 'male',
     age: [7, 0],
     intake: -1100,
     location: 'C bölümü',
     chip: true,
-    sterilized: 'evet',
-    health: 'saglikli',
-    adoption: 'hazir',
+    sterilized: 'yes',
+    health: 'healthy',
+    adoption: 'ready',
     notes: 'Barınağın en eski sakinlerinden. Sakin, yaşlı köpeklerle iyi anlaşıyor.',
-    art: makeArt('karamel', 'dik', 'alin', 3),
+    art: makeArt('karamel', 'upright', 'forehead', 3),
     by: 'Elif',
   },
   {
     key: 'misir',
     name: 'Mısır',
-    species: 'kopek',
-    sex: 'erkek',
+    species: 'dog',
+    sex: 'male',
     age: [0, 5],
     intake: -12,
     location: 'Yavru alanı',
     chip: false,
-    sterilized: 'hayir',
-    health: 'gozlemde',
-    adoption: 'hazir-degil',
+    sterilized: 'no',
+    health: 'observation',
+    adoption: 'not-ready',
     notes:
       'Kardeşleriyle birlikte bulundu. Aşı takvimi tamamlanana kadar diğer yavrulardan ayrı tutuluyor.',
-    art: makeArt('krem', 'yatik', 'goz', 0),
+    art: makeArt('krem', 'floppy', 'eye', 0),
     by: 'Deniz',
   },
   {
     key: 'poyraz',
     name: 'Poyraz',
-    species: 'kopek',
-    sex: 'erkek',
+    species: 'dog',
+    sex: 'male',
     age: [3, 0],
     intake: -150,
     location: 'B bölümü',
     chip: true,
-    sterilized: 'evet',
-    health: 'saglikli',
-    adoption: 'degerlendirme',
+    sterilized: 'yes',
+    health: 'healthy',
+    adoption: 'in-review',
     notes:
       'İlk günlerde çekingendi, artık gönüllülere kendisi yaklaşıyor. Araba yolculuğunda huzursuzlanıyor.',
-    art: makeArt('gri', 'dik', 'alin', 2),
+    art: makeArt('gri', 'upright', 'forehead', 2),
     by: 'Mert',
   },
   {
     key: 'boncuk',
     name: 'Boncuk',
-    species: 'kedi',
-    sex: 'disi',
+    species: 'cat',
+    sex: 'female',
     age: [2, 0],
     intake: -90,
     location: 'Kedi odası',
     chip: true,
-    sterilized: 'evet',
-    health: 'saglikli',
-    adoption: 'hazir',
+    sterilized: 'yes',
+    health: 'healthy',
+    adoption: 'ready',
     notes: 'Kucağa gelmeyi seviyor. Diğer kedilerle aynı odada sorunsuz.',
-    art: makeArt('kum', 'dik', 'yok', 1),
+    art: makeArt('kum', 'upright', 'none', 1),
     by: 'Selin',
   },
   {
     key: 'sis',
     name: 'Sis',
-    species: 'kedi',
-    sex: 'erkek',
+    species: 'cat',
+    sex: 'male',
     age: [9, 0],
     intake: -500,
     location: 'Kedi odası',
     chip: true,
-    sterilized: 'evet',
-    health: 'saglikli',
-    adoption: 'hazir-degil',
+    sterilized: 'yes',
+    health: 'healthy',
+    adoption: 'not-ready',
     notes:
       'Yaşlı ve sakin. Kalabalıkta saklanıyor; ziyaret saatlerinde ayrı odaya alınması iyi geliyor.',
-    art: makeArt('gri', 'dik', 'yok', 3),
+    art: makeArt('gri', 'upright', 'none', 3),
     by: 'Elif',
   },
 ];
@@ -287,73 +298,73 @@ type SeedCare = [
 ];
 
 const CARE: SeedCare[] = [
-  ['findik', 'asi', 'Kuduz aşısı', -356, true, 'Veteriner hekim tarafından uygulandı.', 'Elif'],
-  ['findik', 'asi', 'Kuduz aşısı (yıllık)', 9, false, '', 'Elif'],
-  ['findik', 'bakim', 'Banyo ve tüy bakımı', -14, true, '', 'Selin'],
+  ['findik', 'vaccine', 'Kuduz aşısı', -356, true, 'Veteriner hekim tarafından uygulandı.', 'Elif'],
+  ['findik', 'vaccine', 'Kuduz aşısı (yıllık)', 9, false, '', 'Elif'],
+  ['findik', 'care', 'Banyo ve tüy bakımı', -14, true, '', 'Selin'],
   [
     'zeytin',
-    'muayene',
+    'exam',
     'Deri muayenesi',
     -16,
     true,
     'Veteriner hekim kontrolü yaptı; tedavi planı hekim notunda.',
     'Mert',
   ],
-  ['zeytin', 'kontrol', 'Deri kontrolü', -2, false, 'Veteriner hekimin istediği kontrol.', 'Mert'],
+  ['zeytin', 'checkup', 'Deri kontrolü', -2, false, 'Veteriner hekimin istediği kontrol.', 'Mert'],
   [
     'pamuk',
-    'tedavi',
+    'treatment',
     'Kısırlaştırma operasyonu',
     -30,
     true,
     'Operasyon klinikte yapıldı, dikişler alındı.',
     'Selin',
   ],
-  ['pamuk', 'bakim', 'Tırnak kesimi', 0, false, '', 'Selin'],
+  ['pamuk', 'care', 'Tırnak kesimi', 0, false, '', 'Selin'],
   [
     'duman',
-    'muayene',
+    'exam',
     'Eklem muayenesi',
     -30,
     true,
     'Hekim notu dosyada. Yürüyüş süresi kısa tutuluyor.',
     'Elif',
   ],
-  ['duman', 'kontrol', 'Eklem kontrolü', 12, false, '', 'Elif'],
+  ['duman', 'checkup', 'Eklem kontrolü', 12, false, '', 'Elif'],
   [
     'tarcin',
-    'muayene',
+    'exam',
     'Geliş muayenesi',
     -21,
     true,
     'Sol ön bacakta yara. Hekim pansuman programı belirledi.',
     'Deniz',
   ],
-  ['tarcin', 'tedavi', 'Pansuman', -7, true, 'Program dahilinde yapıldı.', 'Deniz'],
-  ['tarcin', 'bakim', 'Pansuman değişimi', 0, false, 'Program dahilinde.', 'Deniz'],
-  ['tarcin', 'kontrol', 'Yara kontrolü', 3, false, '', 'Deniz'],
-  ['badem', 'bakim', 'İç-dış parazit uygulaması', 1, false, '', 'Mert'],
-  ['badem', 'asi', 'Karma aşı', -120, true, '', 'Mert'],
-  ['leblebi', 'muayene', 'Sahiplendirme öncesi genel muayene', -45, true, '', 'Selin'],
-  ['karamel', 'muayene', 'Yıllık genel muayene', -40, true, 'Kilo takibi devam edecek.', 'Elif'],
-  ['karamel', 'bakim', 'Diş temizliği', -40, true, '', 'Elif'],
-  ['misir', 'muayene', 'Geliş muayenesi', -12, true, '', 'Deniz'],
-  ['misir', 'asi', 'Karma aşı 1. doz', -10, true, '', 'Deniz'],
-  ['misir', 'asi', 'Karma aşı 2. doz', 5, false, '', 'Deniz'],
-  ['poyraz', 'asi', 'Kuduz aşısı', -60, true, '', 'Mert'],
+  ['tarcin', 'treatment', 'Pansuman', -7, true, 'Program dahilinde yapıldı.', 'Deniz'],
+  ['tarcin', 'care', 'Pansuman değişimi', 0, false, 'Program dahilinde.', 'Deniz'],
+  ['tarcin', 'checkup', 'Yara kontrolü', 3, false, '', 'Deniz'],
+  ['badem', 'care', 'İç-dış parazit uygulaması', 1, false, '', 'Mert'],
+  ['badem', 'vaccine', 'Karma aşı', -120, true, '', 'Mert'],
+  ['leblebi', 'exam', 'Sahiplendirme öncesi genel muayene', -45, true, '', 'Selin'],
+  ['karamel', 'exam', 'Yıllık genel muayene', -40, true, 'Kilo takibi devam edecek.', 'Elif'],
+  ['karamel', 'care', 'Diş temizliği', -40, true, '', 'Elif'],
+  ['misir', 'exam', 'Geliş muayenesi', -12, true, '', 'Deniz'],
+  ['misir', 'vaccine', 'Karma aşı 1. doz', -10, true, '', 'Deniz'],
+  ['misir', 'vaccine', 'Karma aşı 2. doz', 5, false, '', 'Deniz'],
+  ['poyraz', 'vaccine', 'Kuduz aşısı', -60, true, '', 'Mert'],
   [
     'poyraz',
-    'bakim',
+    'care',
     'Mikroçip okutma kontrolü',
     -1,
     false,
     'Sahiplendirme görüşmesi öncesi.',
     'Mert',
   ],
-  ['boncuk', 'asi', 'Kedi karma aşısı', 20, false, '', 'Selin'],
-  ['boncuk', 'muayene', 'Genel muayene', -80, true, '', 'Selin'],
-  ['sis', 'kontrol', 'Diş kontrolü', 7, false, '', 'Elif'],
-  ['sis', 'muayene', 'Yaşlı kedi genel muayenesi', -150, true, '', 'Elif'],
+  ['boncuk', 'vaccine', 'Kedi karma aşısı', 20, false, '', 'Selin'],
+  ['boncuk', 'exam', 'Genel muayene', -80, true, '', 'Selin'],
+  ['sis', 'checkup', 'Diş kontrolü', 7, false, '', 'Elif'],
+  ['sis', 'exam', 'Yaşlı kedi genel muayenesi', -150, true, '', 'Elif'],
 ];
 
 type SeedItem = [
@@ -364,14 +375,14 @@ type SeedItem = [
   min: number,
 ];
 const ITEMS: SeedItem[] = [
-  ['yetiskin', 'Yetişkin köpek maması', 'mama', 'kg', 300],
-  ['yavru', 'Yavru köpek maması', 'mama', 'kg', 60],
-  ['kedi', 'Kedi maması', 'mama', 'kg', 15],
-  ['konserve', 'Konserve mama', 'mama', 'kutu', 40],
-  ['damla', 'Antiparaziter damla', 'ilac', 'adet', 30],
-  ['sargi', 'Sargı bezi', 'ilac', 'paket', 10],
-  ['dezenfektan', 'Yüzey dezenfektanı', 'temizlik', 'litre', 20],
-  ['battaniye', 'Battaniye', 'malzeme', 'adet', 25],
+  ['yetiskin', 'Yetişkin köpek maması', 'food', 'kg', 300],
+  ['yavru', 'Yavru köpek maması', 'food', 'kg', 60],
+  ['cat', 'Kedi maması', 'food', 'kg', 15],
+  ['konserve', 'Konserve mama', 'food', 'box', 40],
+  ['damla', 'Antiparaziter damla', 'medicine', 'piece', 30],
+  ['sargi', 'Sargı bezi', 'medicine', 'pack', 10],
+  ['dezenfektan', 'Yüzey dezenfektanı', 'cleaning', 'liter', 20],
+  ['battaniye', 'Battaniye', 'supplies', 'piece', 25],
 ];
 
 type SeedMove = [
@@ -383,26 +394,26 @@ type SeedMove = [
   by: string,
 ];
 const MOVES: SeedMove[] = [
-  ['yetiskin', 'giris', 750, -20, 'Bağış teslimatı', 'Mert'],
-  ['yetiskin', 'cikis', 180, -13, 'Haftalık kullanım', 'Elif'],
-  ['yetiskin', 'cikis', 175, -6, 'Haftalık kullanım', 'Elif'],
-  ['yetiskin', 'giris', 200, -3, 'Satın alma', 'Mert'],
-  ['yetiskin', 'cikis', 170, -1, 'Haftalık kullanım', 'Deniz'],
-  ['yavru', 'giris', 120, -25, 'Bağış teslimatı', 'Selin'],
-  ['yavru', 'cikis', 40, -12, 'Yavru alanı', 'Selin'],
-  ['yavru', 'cikis', 35, -2, 'Yavru alanı', 'Deniz'],
-  ['kedi', 'giris', 40, -30, 'Bağış teslimatı', 'Selin'],
-  ['kedi', 'cikis', 12, -10, 'Kedi odası', 'Selin'],
-  ['konserve', 'giris', 96, -18, 'Bağış teslimatı', 'Mert'],
-  ['konserve', 'cikis', 30, -9, 'Revir ve yaşlı köpekler', 'Deniz'],
-  ['konserve', 'cikis', 34, -1, 'Revir ve yaşlı köpekler', 'Deniz'],
-  ['damla', 'giris', 80, -40, 'Satın alma', 'Mert'],
-  ['damla', 'cikis', 30, -15, 'Aylık uygulama', 'Mert'],
-  ['sargi', 'giris', 24, -50, 'Bağış teslimatı', 'Elif'],
-  ['sargi', 'cikis', 6, -8, 'Revir', 'Deniz'],
-  ['dezenfektan', 'giris', 60, -22, 'Satın alma', 'Mert'],
-  ['dezenfektan', 'cikis', 25, -5, 'Genel temizlik', 'Elif'],
-  ['battaniye', 'giris', 40, -35, 'Bağış teslimatı', 'Selin'],
+  ['yetiskin', 'in', 750, -20, 'Bağış teslimatı', 'Mert'],
+  ['yetiskin', 'out', 180, -13, 'Haftalık kullanım', 'Elif'],
+  ['yetiskin', 'out', 175, -6, 'Haftalık kullanım', 'Elif'],
+  ['yetiskin', 'in', 200, -3, 'Satın alma', 'Mert'],
+  ['yetiskin', 'out', 170, -1, 'Haftalık kullanım', 'Deniz'],
+  ['yavru', 'in', 120, -25, 'Bağış teslimatı', 'Selin'],
+  ['yavru', 'out', 40, -12, 'Yavru alanı', 'Selin'],
+  ['yavru', 'out', 35, -2, 'Yavru alanı', 'Deniz'],
+  ['cat', 'in', 40, -30, 'Bağış teslimatı', 'Selin'],
+  ['cat', 'out', 12, -10, 'Kedi odası', 'Selin'],
+  ['konserve', 'in', 96, -18, 'Bağış teslimatı', 'Mert'],
+  ['konserve', 'out', 30, -9, 'Revir ve yaşlı köpekler', 'Deniz'],
+  ['konserve', 'out', 34, -1, 'Revir ve yaşlı köpekler', 'Deniz'],
+  ['damla', 'in', 80, -40, 'Satın alma', 'Mert'],
+  ['damla', 'out', 30, -15, 'Aylık uygulama', 'Mert'],
+  ['sargi', 'in', 24, -50, 'Bağış teslimatı', 'Elif'],
+  ['sargi', 'out', 6, -8, 'Revir', 'Deniz'],
+  ['dezenfektan', 'in', 60, -22, 'Satın alma', 'Mert'],
+  ['dezenfektan', 'out', 25, -5, 'Genel temizlik', 'Elif'],
+  ['battaniye', 'in', 40, -35, 'Bağış teslimatı', 'Selin'],
 ];
 
 type SeedAdoption = [
@@ -414,44 +425,41 @@ type SeedAdoption = [
   by: string,
 ];
 const ADOPTIONS: SeedAdoption[] = [
-  ['leblebi', 'hazir-degil', 'hazir', -60, '', 'Selin'],
-  ['leblebi', 'hazir', 'degerlendirme', -30, 'Bir aile ile tanışma ziyareti yapıldı.', 'Selin'],
-  ['leblebi', 'degerlendirme', 'sahiplendirildi', -20, '', 'Selin'],
+  ['leblebi', 'not-ready', 'ready', -60, '', 'Selin'],
+  ['leblebi', 'ready', 'in-review', -30, 'Bir aile ile tanışma ziyareti yapıldı.', 'Selin'],
+  ['leblebi', 'in-review', 'adopted', -20, '', 'Selin'],
   [
     'pamuk',
-    'hazir',
-    'degerlendirme',
+    'ready',
+    'in-review',
     -4,
     'Tanışma ziyareti yapıldı, aile ikinci ziyaret için arayacak.',
     'Selin',
   ],
-  ['poyraz', 'hazir', 'degerlendirme', -7, '', 'Mert'],
+  ['poyraz', 'ready', 'in-review', -7, '', 'Mert'],
 ];
 
-export function createSeed(ref = today()): AppData {
+/** Builds the sample records around `ref`, so the Today screen always has something to show. */
+export function createSeed(ref: IsoDate = today()): AppData {
   const events: HistoryEvent[] = [];
-  const idByKey = new Map<string, string>();
-  const counters = new Map<number, number>();
+  const log = (at: Timestamp, by: string, data: EventData) => {
+    events.push({ ...data, id: uid(), at, by: actor(by) });
+  };
+  const animalIds = new Map<string, string>();
+  const sequences = new Map<string, number>();
 
-  const animals: Animal[] = [...ANIMALS]
+  const animals = [...ANIMALS]
     .sort((a, b) => a.intake - b.intake)
-    .map((s) => {
+    .map((s): Animal => {
       const id = uid();
-      idByKey.set(s.key, id);
+      animalIds.set(s.key, id);
       const intakeDate = addDays(ref, s.intake);
-      const year = Number(intakeDate.slice(0, 4));
-      const n = (counters.get(year) ?? 0) + 1;
-      counters.set(year, n);
-      const code = `BD-${year}-${String(n).padStart(3, '0')}`;
+      const year = intakeDate.slice(0, 4);
+      const sequence = (sequences.get(year) ?? 0) + 1;
+      sequences.set(year, sequence);
+      const code = `BD-${year}-${String(sequence).padStart(3, '0')}`;
       const at = stamp(intakeDate, 10, 15);
-      events.push({
-        id: uid(),
-        at,
-        kind: 'hayvan-kaydi',
-        text: `${s.name} (${code}) kaydedildi.`,
-        enteredBy: s.by,
-        animalId: id,
-      });
+      log(at, s.by, { kind: 'animal-created', animalId: id, name: s.name, code });
       return {
         id,
         code,
@@ -469,72 +477,80 @@ export function createSeed(ref = today()): AppData {
         adoptionStatus: s.adoption,
         notes: s.notes,
         art: s.art,
+        version: 1,
         createdAt: at,
         updatedAt: at,
       };
     });
 
-  const care: CareRecord[] = CARE.map(([key, type, title, offset, done, notes, by], i) => {
-    const animalId = idByKey.get(key)!;
+  const care = CARE.map(([key, type, title, offset, done, notes, by], i): CareRecord => {
+    const animalId = lookUp(animalIds, key);
     const date = addDays(ref, offset);
-    const createdDate = done ? date : addDays(ref, Math.min(offset, 0) - 7);
-    const createdAt = stamp(createdDate, 11 + (i % 6), (i * 7) % 60);
-    events.push({
-      id: uid(),
-      at: createdAt,
-      kind: done ? 'bakim-eklendi' : 'bakim-planlandi',
-      text: `${CARE_TYPE[type]} ${done ? 'kaydedildi' : 'planlandı'}: ${title}.`,
-      enteredBy: by,
-      animalId,
-    });
+    const createdDay = done ? date : addDays(ref, Math.min(offset, 0) - 7);
+    const createdAt = stamp(createdDay, 11 + (i % 6), (i * 7) % 60);
+    const kind = done ? 'care-recorded' : 'care-planned';
+    log(createdAt, by, { kind, animalId, careType: type, title });
     return {
       id: uid(),
       animalId,
       type,
       title,
       date,
-      status: done ? 'tamamlandi' : 'planlandi',
-      completedAt: done ? date : undefined,
+      status: done ? 'completed' : 'planned',
+      ...(done ? { completedAt: date } : {}),
       notes,
-      enteredBy: by,
+      createdBy: actor(by),
       createdAt,
     };
   });
 
-  const itemIdByKey = new Map<string, string>();
-  const stockItems: StockItem[] = ITEMS.map(([key, name, category, unit, minLevel]) => {
-    const id = uid();
-    itemIdByKey.set(key, id);
-    const createdAt = stamp(addDays(ref, -60), 9);
-    return { id, name, category, unit, minLevel, createdAt };
-  });
+  const items = new Map<string, StockItem>(
+    ITEMS.map(([key, name, category, unit, minLevel]) => [
+      key,
+      {
+        id: uid(),
+        name,
+        nameKey: nameKey(name),
+        category,
+        unit,
+        minLevel,
+        quantity: 0,
+        hasMovements: false,
+        version: 1,
+        createdAt: stamp(addDays(ref, -60), 9),
+      },
+    ]),
+  );
 
-  const movements: StockMovement[] = MOVES.map(([key, type, quantity, offset, note, by], i) => {
-    const itemId = itemIdByKey.get(key)!;
-    const item = stockItems.find((s) => s.id === itemId)!;
+  const movements = MOVES.map(([key, type, quantity, offset, note, by], i): StockMovement => {
+    const item = lookUp(items, key);
+    item.quantity += type === 'in' ? quantity : -quantity;
+    item.hasMovements = true;
     const date = addDays(ref, offset);
     const createdAt = stamp(date, 9 + (i % 8), (i * 11) % 60);
-    events.push({
-      id: uid(),
-      at: createdAt,
-      kind: 'stok-hareket',
-      text: `${MOVEMENT[type]}: ${formatQty(quantity)} ${STOCK_UNIT[item.unit]} ${item.name}.`,
-      enteredBy: by,
-      itemId,
-    });
-    return { id: uid(), itemId, type, quantity, date, note, enteredBy: by, createdAt };
+    const { id: itemId, name: itemName, unit } = item;
+    log(createdAt, by, { kind: 'stock-moved', itemId, itemName, unit, movement: type, quantity });
+    return { id: uid(), itemId, type, quantity, date, note, createdBy: actor(by), createdAt };
   });
 
   for (const [key, from, to, offset, note, by] of ADOPTIONS) {
-    events.push({
-      id: uid(),
-      at: stamp(addDays(ref, offset), 15, 30),
-      kind: 'sahiplendirme-durumu',
-      text: `Sahiplendirme durumu: ${ADOPTION[from]} → ${ADOPTION[to]}.${note ? ` Not: ${note}` : ''}`,
-      enteredBy: by,
-      animalId: idByKey.get(key),
+    const animalId = lookUp(animalIds, key);
+    log(stamp(addDays(ref, offset), 15, 30), by, {
+      kind: 'adoption-changed',
+      animalId,
+      from,
+      to,
+      note,
     });
   }
 
-  return { version: 1, seededOn: ref, animals, care, stockItems, movements, events };
+  return {
+    version: 2,
+    seededOn: ref,
+    animals,
+    care,
+    stockItems: [...items.values()],
+    movements,
+    events,
+  };
 }

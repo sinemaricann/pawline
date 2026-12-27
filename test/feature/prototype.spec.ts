@@ -55,6 +55,47 @@ test('records stock and refuses to take out more than there is', async ({ page }
   await page.getByLabel('Miktar (kg)').fill('4,5');
   await page.getByRole('button', { name: 'Çıkış kaydet' }).click();
   await expect(page.getByText('Mevcut: 5,5 kg')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Geri al' }).click();
+  await expect(page.getByText('Mevcut: 10 kg')).toBeVisible();
+  await expect(page.getByRole('cell', { name: /^Geri alma/ })).toBeVisible();
+});
+
+test('edits, closes and reopens a record, and logs each step', async ({ page }) => {
+  await page.goto('/#/hayvanlar');
+  await page.getByRole('link', { name: /Badem/ }).click();
+  await page.getByRole('link', { name: 'Düzenle' }).click();
+  await page.getByLabel('Bulunduğu alan').fill('Revir');
+  await page.getByLabel('Sağlık durumu').selectOption('Tedavide');
+  await page.getByLabel('Kaydı giren').fill(USER);
+  await page.getByRole('button', { name: 'Değişiklikleri kaydet' }).click();
+
+  const log = page.getByRole('region', { name: 'İşlem geçmişi' });
+  await expect(log.getByText('Kayıt bilgileri güncellendi: bulunduğu alan.')).toBeVisible();
+  await expect(log.getByText('Sağlık durumu: Sağlıklı → Tedavide.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Kaydı kapat' }).click();
+  await page.getByRole('button', { name: 'Kaydı kapat' }).last().click();
+  await expect(log.getByText('Kayıt kapatıldı (Başka kuruma nakil).')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Kaydı yeniden aç' }).click();
+  await expect(log.getByText('Kayıt yeniden açıldı.')).toBeVisible();
+});
+
+test('changes an adoption status and can undo it', async ({ page }) => {
+  await page.goto('/#/sahiplendirme');
+  const ready = page.getByRole('region', { name: /Sahiplendirmeye hazır/ });
+  const adopted = page.getByRole('region', { name: /^Sahiplendirildi/ });
+  const card = ready.getByRole('listitem').filter({ hasText: 'Badem' });
+
+  await card.getByRole('button', { name: 'Durumu değiştir' }).click();
+  await card.getByLabel('Yeni durum').selectOption('Sahiplendirildi');
+  await card.getByLabel('Kaydı giren').fill(USER);
+  await card.getByRole('button', { name: 'Durumu kaydet' }).click();
+  await expect(adopted.getByRole('link', { name: 'Badem' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Geri al' }).click();
+  await expect(ready.getByRole('link', { name: 'Badem' })).toBeVisible();
 });
 
 test('downloads the stock list as CSV', async ({ page }) => {

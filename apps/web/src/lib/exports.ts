@@ -1,4 +1,6 @@
-import { today } from '@bakim-defteri/domain/dates';
+import { eventText } from './eventText';
+import type { AppData } from '../data/appData';
+import { SHELTER_TIME_ZONE, today } from './clock';
 import {
   ADOPTION,
   CARE_STATUS,
@@ -11,9 +13,8 @@ import {
   STOCK_CATEGORY,
   STOCK_UNIT,
   YESNO,
-} from '@bakim-defteri/domain/labels';
-import { stockQuantity } from '@bakim-defteri/domain/ops';
-import type { Animal, AppData, CareRecord, StockMovement } from '@bakim-defteri/domain/types';
+} from './labels';
+import type { Animal, CareRecord, StockMovement } from '@bakim-defteri/domain/types';
 import { downloadCsv } from './csv';
 
 const stamp = () => today();
@@ -83,8 +84,8 @@ export function exportCare(data: AppData, list: CareRecord[] = data.care) {
         CARE_STATUS[c.status],
         c.completedAt ?? '',
         c.notes,
-        c.enteredBy,
-        c.completedBy ?? '',
+        c.createdBy.name,
+        c.completedBy?.name ?? '',
       ]),
   );
 }
@@ -94,7 +95,7 @@ export function exportStock(data: AppData) {
     `stok-durumu-${stamp()}.csv`,
     ['Ürün', 'Kategori', 'Mevcut miktar', 'Birim', 'Minimum seviye', 'Kritik'],
     data.stockItems.map((i) => {
-      const q = stockQuantity(data, i.id);
+      const q = i.quantity;
       return [
         i.name,
         STOCK_CATEGORY[i.category],
@@ -123,7 +124,7 @@ export function exportMovements(data: AppData, list: StockMovement[] = data.move
           m.quantity,
           item ? STOCK_UNIT[item.unit] : '',
           m.note,
-          m.enteredBy,
+          m.createdBy.name,
         ];
       }),
   );
@@ -138,12 +139,12 @@ export function exportEvents(data: AppData) {
     [...data.events]
       .sort((a, b) => a.at.localeCompare(b.at))
       .map((e) => [
-        new Date(e.at).toLocaleString('tr-TR'),
-        e.animalId
+        new Date(e.at).toLocaleString('tr-TR', { timeZone: SHELTER_TIME_ZONE }),
+        'animalId' in e
           ? `${animals.get(e.animalId)?.code ?? ''} ${animals.get(e.animalId)?.name ?? ''}`.trim()
-          : (items.get(e.itemId ?? '')?.name ?? ''),
-        e.text,
-        e.enteredBy,
+          : (items.get(e.itemId)?.name ?? ''),
+        eventText(e),
+        e.by.name,
       ]),
   );
 }

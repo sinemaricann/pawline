@@ -1,98 +1,74 @@
-import type { ISODate } from './types';
+// Calendar arithmetic. Days are handled as UTC midnights, so results never
+// depend on the timezone of the machine. Only `isoDateIn` needs a timezone.
 
+import type { IsoDate } from './types';
+
+const DAY_MS = 86_400_000;
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export function toISODate(d: Date): ISODate {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** The calendar day it is in `timeZone` at the given instant. */
+export function isoDateIn(timeZone: string, instant: Date): IsoDate {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(instant);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-export function today(): ISODate {
-  return toISODate(new Date());
+/** UTC midnight of a calendar day. Format it with `timeZone: 'UTC'`. */
+export function toUtcDate(day: IsoDate): Date {
+  return new Date(`${day}T00:00:00Z`);
 }
 
-export function parseISODate(s: ISODate): Date {
-  const [y, m, d] = s.split('-').map(Number);
-  return new Date(y, m - 1, d);
+function fromUtcDate(date: Date): IsoDate {
+  return date.toISOString().slice(0, 10);
 }
 
-export function addDays(s: ISODate, days: number): ISODate {
-  const d = parseISODate(s);
-  d.setDate(d.getDate() + days);
-  return toISODate(d);
+export function addDays(day: IsoDate, days: number): IsoDate {
+  return fromUtcDate(new Date(toUtcDate(day).getTime() + days * DAY_MS));
 }
 
-/** b - a, gün olarak. */
-export function daysBetween(a: ISODate, b: ISODate): number {
-  const ms = parseISODate(b).getTime() - parseISODate(a).getTime();
-  return Math.round(ms / 86_400_000);
+/** Days from `from` to `to`; negative when `to` is earlier. */
+export function daysBetween(from: IsoDate, to: IsoDate): number {
+  return Math.round((toUtcDate(to).getTime() - toUtcDate(from).getTime()) / DAY_MS);
 }
 
-export function isValidISODate(s: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
-  const d = parseISODate(s);
-  return toISODate(d) === s;
+export function isValidIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = toUtcDate(value);
+  // An impossible day such as 30 February is either invalid or rolls over.
+  return !Number.isNaN(date.getTime()) && fromUtcDate(date) === value;
 }
 
-const longFmt = new Intl.DateTimeFormat('tr-TR', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-});
-const shortFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
-const shortYearFmt = new Intl.DateTimeFormat('tr-TR', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-});
-const weekdayFmt = new Intl.DateTimeFormat('tr-TR', { weekday: 'long' });
-const timeFmt = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' });
+const monthIndex = (yearMonth: string) =>
+  Number(yearMonth.slice(0, 4)) * 12 + Number(yearMonth.slice(5, 7)) - 1;
 
-export const formatLong = (s: ISODate) => longFmt.format(parseISODate(s));
-export const formatWeekday = (s: ISODate) => weekdayFmt.format(parseISODate(s));
-export function formatShort(s: ISODate): string {
-  const d = parseISODate(s);
-  return d.getFullYear() === new Date().getFullYear() ? shortFmt.format(d) : shortYearFmt.format(d);
-}
-export function formatTimestamp(ts: string): string {
-  const d = new Date(ts);
-  return `${formatShort(toISODate(d))}, ${timeFmt.format(d)}`;
-}
-
-/** Planlı bir tarihi bugüne göre insan diliyle anlatır. */
-export function relativeDay(s: ISODate, ref: ISODate = today()): string {
-  const diff = daysBetween(ref, s);
-  if (diff === 0) return 'Bugün';
-  if (diff === 1) return 'Yarın';
-  if (diff === -1) return 'Dün';
-  if (diff > 1) return `${diff} gün sonra`;
-  return `${-diff} gün gecikti`;
-}
-
-/** 'YYYY-MM' tahmini doğum ayından okunur yaş metni. */
-export function ageText(estimatedBirth: string, ref: ISODate = today()): string {
-  const [by, bm] = estimatedBirth.split('-').map(Number);
-  const r = parseISODate(ref);
-  const months = (r.getFullYear() - by) * 12 + (r.getMonth() + 1 - bm);
-  if (months < 1) return '1 aydan küçük';
-  if (months < 12) return `${months} aylık`;
-  const years = Math.floor(months / 12);
-  const rest = months % 12;
-  return rest >= 6 ? `${years},5 yaş` : `${years} yaş`;
-}
-
-export function birthFromAge(years: number, months: number, ref: ISODate = today()): string {
-  const r = parseISODate(ref);
-  r.setDate(1);
-  r.setMonth(r.getMonth() - (years * 12 + months));
-  return `${r.getFullYear()}-${pad(r.getMonth() + 1)}`;
+/** Whole months from a birth month 'YYYY-MM' to the given day. */
+export function ageInMonths(estimatedBirth: string, today: IsoDate): number {
+  return monthIndex(today) - monthIndex(estimatedBirth);
 }
 
 export function ageParts(
   estimatedBirth: string,
-  ref: ISODate = today(),
+  today: IsoDate,
 ): { years: number; months: number } {
-  const [by, bm] = estimatedBirth.split('-').map(Number);
-  const r = parseISODate(ref);
-  const total = Math.max(0, (r.getFullYear() - by) * 12 + (r.getMonth() + 1 - bm));
+  const total = Math.max(0, ageInMonths(estimatedBirth, today));
   return { years: Math.floor(total / 12), months: total % 12 };
+}
+
+/** The birth month for an age, or '' if the age is not a whole 0–30 years and 0–11 months. */
+export function birthFromAge(years: number, months: number, today: IsoDate): string {
+  const isValid =
+    Number.isInteger(years) &&
+    years >= 0 &&
+    years <= 30 &&
+    Number.isInteger(months) &&
+    months >= 0 &&
+    months <= 11;
+  if (!isValid) return '';
+  const birth = monthIndex(today) - (years * 12 + months);
+  return `${Math.floor(birth / 12)}-${pad((birth % 12) + 1)}`;
 }

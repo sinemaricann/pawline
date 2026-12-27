@@ -2,26 +2,26 @@ import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Download, Plus, Search } from 'lucide-react';
 import { useData } from '../data/DataContext';
-import { ageText, formatShort } from '@bakim-defteri/domain/dates';
-import { ADOPTION, HEALTH, SPECIES, options } from '@bakim-defteri/domain/labels';
-import { isInShelter } from '@bakim-defteri/domain/ops';
+import { ageText, formatShort } from '../lib/format';
+import { isInShelter } from '@bakim-defteri/domain/selectors';
+import { ADOPTION, HEALTH, SPECIES, options } from '../lib/labels';
 import type { AdoptionStatus, Animal, HealthStatus, Species } from '@bakim-defteri/domain/types';
 import { AnimalPortrait } from '../components/AnimalArt';
 import { AdoptionBadge, Empty, HealthBadge, PageHeader } from '../components/ui';
 import { exportAnimals } from '../lib/exports';
 
-type Scope = 'barinakta' | 'sahiplendirildi' | 'kapali' | 'tumu';
+type Scope = 'in-shelter' | 'adopted' | 'closed' | 'all';
 const SCOPES: Record<Scope, string> = {
-  barinakta: 'Barınakta',
-  sahiplendirildi: 'Sahiplendirilen',
-  kapali: 'Kapalı kayıtlar',
-  tumu: 'Tümü',
+  'in-shelter': 'Barınakta',
+  adopted: 'Sahiplendirilen',
+  closed: 'Kapalı kayıtlar',
+  all: 'Tümü',
 };
 
 function inScope(a: Animal, s: Scope) {
-  if (s === 'tumu') return true;
-  if (s === 'kapali') return Boolean(a.closed);
-  if (s === 'sahiplendirildi') return !a.closed && a.adoptionStatus === 'sahiplendirildi';
+  if (s === 'all') return true;
+  if (s === 'closed') return Boolean(a.closed);
+  if (s === 'adopted') return !a.closed && a.adoptionStatus === 'adopted';
   return isInShelter(a);
 }
 
@@ -31,7 +31,7 @@ export function Animals() {
   const { data } = useData();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
-  const scope = (params.get('kapsam') as Scope) || 'barinakta';
+  const scope = (params.get('kapsam') as Scope) || 'in-shelter';
   const species = (params.get('tur') as Species | null) ?? '';
   const health = (params.get('saglik') as HealthStatus | null) ?? '';
   const adoption = (params.get('sahiplendirme') as AdoptionStatus | null) ?? '';
@@ -56,7 +56,7 @@ export function Animals() {
       .sort((a, b) => a.name.localeCompare(b.name, 'tr'));
   }, [data.animals, q, scope, species, health, adoption]);
 
-  const filtersActive = Boolean(q || species || health || adoption || scope !== 'barinakta');
+  const filtersActive = Boolean(q || species || health || adoption || scope !== 'in-shelter');
 
   return (
     <div className="page">
@@ -102,7 +102,7 @@ export function Animals() {
               role="radio"
               aria-checked={scope === s}
               className={scope === s ? 'is-on' : ''}
-              onClick={() => set('kapsam', s === 'barinakta' ? '' : s)}
+              onClick={() => set('kapsam', s === 'in-shelter' ? '' : s)}
             >
               {SCOPES[s]}
             </button>

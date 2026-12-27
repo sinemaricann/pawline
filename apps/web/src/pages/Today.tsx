@@ -1,15 +1,16 @@
 import { Link } from 'react-router-dom';
 import { ArrowRightLeft, Plus, Stethoscope } from 'lucide-react';
 import { useData } from '../data/DataContext';
-import { formatLong, formatTimestamp, formatWeekday, today } from '@bakim-defteri/domain/dates';
-import { STOCK_UNIT } from '@bakim-defteri/domain/labels';
+import { eventText } from '../lib/eventText';
+import { formatLong, formatTimestamp, formatWeekday, formatQty } from '../lib/format';
+import { today } from '../lib/clock';
 import {
   criticalItems,
-  formatQty,
   pendingCare,
   recentEvents,
   upcomingCare,
-} from '@bakim-defteri/domain/ops';
+} from '@bakim-defteri/domain/selectors';
+import { STOCK_UNIT } from '../lib/labels';
 import { CareRow } from '../components/CareRow';
 import { Empty, Section } from '../components/ui';
 
@@ -20,8 +21,8 @@ export function Today() {
   const t = today();
   const pending = pendingCare(data, t);
   const upcoming = upcomingCare(data, UPCOMING_DAYS, t);
-  const critical = criticalItems(data);
-  const recent = recentEvents(data, 6);
+  const critical = criticalItems(data.stockItems);
+  const recent = recentEvents(data.events, 6);
   const overdueCount = pending.filter((c) => c.date < t).length;
 
   return (
@@ -100,11 +101,11 @@ export function Today() {
               <Empty title="Minimum seviyenin altında ürün yok" />
             ) : (
               <ul className="plain-list">
-                {critical.map(({ item, qty }) => (
+                {critical.map((item) => (
                   <li key={item.id} className="stock-line">
                     <Link to={`/stok/${item.id}`}>{item.name}</Link>
                     <span className="num">
-                      <strong className="text-clay">{formatQty(qty)}</strong>
+                      <strong className="text-clay">{formatQty(item.quantity)}</strong>
                       <span className="muted">
                         {' '}
                         / en az {formatQty(item.minLevel)} {STOCK_UNIT[item.unit]}
@@ -122,12 +123,10 @@ export function Today() {
             ) : (
               <ol className="log">
                 {recent.map((e) => {
-                  const animal = e.animalId
-                    ? data.animals.find((a) => a.id === e.animalId)
-                    : undefined;
-                  const item = e.itemId
-                    ? data.stockItems.find((i) => i.id === e.itemId)
-                    : undefined;
+                  const animal =
+                    'animalId' in e ? data.animals.find((a) => a.id === e.animalId) : undefined;
+                  const item =
+                    'itemId' in e ? data.stockItems.find((i) => i.id === e.itemId) : undefined;
                   return (
                     <li key={e.id}>
                       <time dateTime={e.at}>{formatTimestamp(e.at)}</time>
@@ -137,8 +136,8 @@ export function Today() {
                             <Link to={`/hayvanlar/${animal.id}`}>{animal.name}</Link>:{' '}
                           </>
                         )}
-                        {item && !animal ? <Link to={`/stok/${item.id}`}>{e.text}</Link> : e.text}
-                        {e.enteredBy && <span className="muted"> — {e.enteredBy}</span>}
+                        {item ? <Link to={`/stok/${item.id}`}>{eventText(e)}</Link> : eventText(e)}
+                        <span className="muted"> — {e.by.name}</span>
                       </p>
                     </li>
                   );

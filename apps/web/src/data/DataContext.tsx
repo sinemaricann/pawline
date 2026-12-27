@@ -8,7 +8,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { AppData } from '@bakim-defteri/domain/types';
+import type { AppData } from './appData';
+import { errorText } from '../lib/errorText';
 import { createSeed } from './seed';
 import { CorruptDataError, StorageFullError, type StorageAdapter } from './storage';
 
@@ -21,14 +22,17 @@ interface Toast {
   canUndo: boolean;
 }
 
+type Change = (data: AppData) => AppData;
+
 interface DataApi {
   data: AppData;
   /**
-   * Bir iş kuralını uygular ve kaydeder. ValidationError çağırana geri fırlatılır
-   * (formlar alan hatalarını gösterir); depolama hataları burada yakalanıp bildirilir.
-   * Başarılı olursa true döner.
+   * Runs a command and saves the result. Rule errors are thrown to the caller, so
+   * forms can show them next to the field; storage errors are shown here.
+   * `undo` is a command that cancels this one, so later changes are kept.
+   * Returns true if the data was saved.
    */
-  apply: (fn: (d: AppData) => AppData, message?: string, opts?: { undoable?: boolean }) => boolean;
+  apply: (fn: Change, message?: string, opts?: { undo?: Change }) => boolean;
   resetDemo: () => void;
   toast: Toast | null;
   dismissToast: () => void;
@@ -65,7 +69,7 @@ export function DataProvider({
 }) {
   const [state, setState] = useState<LoadState>(() => initialLoad(adapter));
   const [toast, setToast] = useState<Toast | null>(null);
-  const undoSnapshot = useRef<AppData | null>(null);
+  const undoChange = useRef<Change | null>(null);
   const dataRef = useRef<AppData | null>(state.status === 'ready' ? state.data : null);
   const toastSeq = useRef(0);
 
@@ -108,22 +112,25 @@ export function DataProvider({
         );
         return false;
       }
-      undoSnapshot.current = opts?.undoable ? prev : null;
-      if (message) show(message, 'ok', Boolean(opts?.undoable));
+      undoChange.current = opts?.undo ?? null;
+      if (message) show(message, 'ok', Boolean(opts?.undo));
       return true;
     },
     [commit, show],
   );
 
   const undo = useCallback(() => {
-    const snap = undoSnapshot.current;
-    if (!snap) return;
+    const change = undoChange.current;
+    const data = dataRef.current;
+    if (!change || !data) return;
+    undoChange.current = null;
     try {
-      commit(snap);
-      undoSnapshot.current = null;
+      commit(change(data));
       show('İşlem geri alındı.', 'ok', false);
-    } catch {
-      show('Geri alma başarısız oldu.', 'error', false);
+    } catch (e) {
+      const text = errorText(e);
+      const reason = text && (Object.values(text.fields)[0] ?? text.message);
+      show(reason ?? 'Geri alma başarısız oldu.', 'error', false);
     }
   }, [commit, show]);
 
@@ -132,7 +139,7 @@ export function DataProvider({
     const seed = createSeed();
     try {
       commit(seed);
-      undoSnapshot.current = null;
+      undoChange.current = null;
       show('Demo verileri bugünün tarihine göre yeniden oluşturuldu.', 'ok', false);
     } catch {
       show('Demo verileri sıfırlanamadı.', 'error', false);
