@@ -2,7 +2,7 @@
 // bilir. Gerçek bir veritabanına geçerken (ör. Supabase/PostgreSQL) bu dosyaya
 // yeni bir adapter eklemek ve DataProvider'a onu vermek yeterli olur.
 
-import type { AppData } from '../domain/types'
+import type { AppData } from '@bakim-defteri/domain/types'
 
 export interface StorageAdapter {
   load(): AppData | null

@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useData } from '../data/DataContext'
-import { ADOPTION, options } from '../domain/labels'
-import { setAdoptionStatus } from '../domain/ops'
-import type { AdoptionStatus, Animal } from '../domain/types'
+import { ADOPTION, options } from '@bakim-defteri/domain/labels'
+import { setAdoptionStatus } from '@bakim-defteri/domain/ops'
+import type { AdoptionStatus, Animal } from '@bakim-defteri/domain/types'
 import { EnteredByField, FormError, SelectField, TextField, useEnteredBy, useFormErrors } from './ui'
 
 /** Sahiplendirme durumunu not ile değiştirir; değişiklik işlem geçmişine düşer. */

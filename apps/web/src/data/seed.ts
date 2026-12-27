@@ -1,9 +1,9 @@
 // Tamamen kurgusal örnek veriler. Tüm tarihler oluşturulduğu güne göre hesaplanır,
 // böylece demo hangi gün açılırsa açılsın "Bugün" ekranı anlamlı görünür.
 
-import { addDays, birthFromAge, parseISODate, today } from '../domain/dates'
-import { ADOPTION, CARE_TYPE, MOVEMENT, STOCK_UNIT } from '../domain/labels'
-import { formatQty } from '../domain/ops'
+import { addDays, birthFromAge, parseISODate, today } from '@bakim-defteri/domain/dates'
+import { ADOPTION, CARE_TYPE, MOVEMENT, STOCK_UNIT } from '@bakim-defteri/domain/labels'
+import { formatQty } from '@bakim-defteri/domain/ops'
 import type {
   AdoptionStatus,
   Animal,
@@ -14,7 +14,7 @@ import type {
   HistoryEvent,
   StockItem,
   StockMovement,
-} from '../domain/types'
+} from '@bakim-defteri/domain/types'
 
 export const COATS = {
   kum: { coat: '#D6B588', accent: '#A47C48', muzzle: '#F2E6CF', label: 'Kum' },

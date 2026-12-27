@@ -15,7 +15,7 @@ import { NotFound } from './pages/NotFound'
 // Depolama burada seçilir. Gerçek veritabanına geçişte yalnızca bu satır değişir.
 const adapter = localStorageAdapter()
 
-export default function App() {
+export function App() {
   return (
     <DataProvider adapter={adapter}>
       {/* HashRouter: GitHub Pages gibi statik barındırmada ek ayar gerektirmez. */}

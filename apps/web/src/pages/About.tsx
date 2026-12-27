@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Download, RotateCcw } from 'lucide-react'
 import { useData } from '../data/DataContext'
-import { formatLong } from '../domain/dates'
+import { formatLong } from '@bakim-defteri/domain/dates'
 import { DISCLAIMER } from '../components/Layout'
 import { PageHeader, Section } from '../components/ui'
 import { exportAnimals, exportCare, exportEvents, exportMovements, exportStock } from '../lib/exports'

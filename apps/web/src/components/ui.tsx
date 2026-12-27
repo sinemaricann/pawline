@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
-import { ADOPTION, HEALTH } from '../domain/labels'
-import type { AdoptionStatus, HealthStatus } from '../domain/types'
-import { ValidationError } from '../domain/ops'
+import { ADOPTION, HEALTH } from '@bakim-defteri/domain/labels'
+import type { AdoptionStatus, HealthStatus } from '@bakim-defteri/domain/types'
+import { ValidationError } from '@bakim-defteri/domain/ops'
 import { rememberedName } from '../data/storage'
 
 export function PageHeader({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { AppData } from '../domain/types'
+import type { AppData } from '@bakim-defteri/domain/types'
 import { createSeed } from './seed'
 import { CorruptDataError, StorageFullError, type StorageAdapter } from './storage'
 

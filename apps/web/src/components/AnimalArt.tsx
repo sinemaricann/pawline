@@ -1,7 +1,7 @@
 // Fotoğraf yokken gösterilen özgün portre çizimi. Parametrik olduğu için her
 // hayvan için ayrı dosya gerekmez ve lisans sorunu yoktur.
 
-import type { Animal, AnimalArt as Art, Species } from '../domain/types'
+import type { Animal, AnimalArt as Art, Species } from '@bakim-defteri/domain/types'
 
 const INK = '#2A2521'
 

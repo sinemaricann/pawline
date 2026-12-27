@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowDownToLine, ArrowUpFromLine, ChevronLeft, Download, Pencil, Plus } from 'lucide-react'
 import { useData } from '../data/DataContext'
-import { formatShort, today } from '../domain/dates'
-import { MOVEMENT, STOCK_CATEGORY, STOCK_UNIT, options } from '../domain/labels'
+import { formatShort, today } from '@bakim-defteri/domain/dates'
+import { MOVEMENT, STOCK_CATEGORY, STOCK_UNIT, options } from '@bakim-defteri/domain/labels'
 import {
   addMovement,
   addStockItem,
@@ -11,8 +11,8 @@ import {
   stockQuantity,
   updateStockItem,
   type StockItemInput,
-} from '../domain/ops'
-import type { MovementType, StockCategory, StockItem } from '../domain/types'
+} from '@bakim-defteri/domain/ops'
+import type { MovementType, StockCategory, StockItem } from '@bakim-defteri/domain/types'
 import {
   Empty,
   EnteredByField,

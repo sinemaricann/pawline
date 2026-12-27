@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
 import { ArrowRightLeft, Plus, Stethoscope } from 'lucide-react'
 import { useData } from '../data/DataContext'
-import { formatLong, formatTimestamp, formatWeekday, today } from '../domain/dates'
-import { STOCK_UNIT } from '../domain/labels'
-import { criticalItems, formatQty, pendingCare, recentEvents, upcomingCare } from '../domain/ops'
+import { formatLong, formatTimestamp, formatWeekday, today } from '@bakim-defteri/domain/dates'
+import { STOCK_UNIT } from '@bakim-defteri/domain/labels'
+import { criticalItems, formatQty, pendingCare, recentEvents, upcomingCare } from '@bakim-defteri/domain/ops'
 import { CareRow } from '../components/CareRow'
 import { Empty, Section } from '../components/ui'
 

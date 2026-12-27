@@ -1,4 +1,4 @@
-import { today } from '../domain/dates'
+import { today } from '@bakim-defteri/domain/dates'
 import {
   ADOPTION,
   CARE_STATUS,
@@ -11,9 +11,9 @@ import {
   STOCK_CATEGORY,
   STOCK_UNIT,
   YESNO,
-} from '../domain/labels'
-import { stockQuantity } from '../domain/ops'
-import type { Animal, AppData, CareRecord, StockMovement } from '../domain/types'
+} from '@bakim-defteri/domain/labels'
+import { stockQuantity } from '@bakim-defteri/domain/ops'
+import type { Animal, AppData, CareRecord, StockMovement } from '@bakim-defteri/domain/types'
 import { downloadCsv } from './csv'
 
 const stamp = () => today()
