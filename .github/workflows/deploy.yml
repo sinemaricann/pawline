@@ -1,10 +1,8 @@
-# main dalına her gönderimde siteyi derleyip GitHub Pages'e yayınlar.
-# Depo ayarlarında: Settings → Pages → Source = "GitHub Actions".
-name: GitHub Pages
+# Republishes the original concept prototype to GitHub Pages. Manual only.
+# The commit is pinned, so the public demo stays the same while `main` becomes the product.
+name: Prototype demo (GitHub Pages)
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -21,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: f0e792012b55b81b56c080ee61f48e476e8bd37a
       - uses: actions/setup-node@v4
         with:
           node-version: 24
